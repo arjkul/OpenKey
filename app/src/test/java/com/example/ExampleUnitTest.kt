@@ -1,0 +1,217 @@
+package com.example
+
+import com.example.speech.OnnxExternalDataInspector
+import java.io.ByteArrayOutputStream
+import java.io.File
+import java.nio.file.Files
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class ExampleUnitTest {
+
+  private fun buildExternalLocationEntry(fileName: String): ByteArray {
+    val nameBytes = fileName.toByteArray(Charsets.UTF_8)
+    val out = ByteArrayOutputStream()
+    // StringStringEntryProto: field 1 ("location"), field 2 (fileName)
+    out.write(0x0a)
+    out.write(0x08)
+    out.write("location".toByteArray(Charsets.UTF_8))
+    out.write(0x12)
+    out.write(nameBytes.size)
+    out.write(nameBytes)
+    return out.toByteArray()
+  }
+
+  @Test
+  fun detectsMissingAndPresentOnnxExternalDataFiles() {
+    val tempDir = Files.createTempDirectory("onnx_ext_test").toFile()
+    try {
+      val encoderFile = File(tempDir, "encoder.onnx")
+      val payload = ByteArrayOutputStream().apply {
+        // Place across the 64 KB buffer boundary to test chunk overlap handling
+        write(ByteArray(65_530) { 0x01 })
+        write(buildExternalLocationEntry("encoder.onnx.data"))
+        write(ByteArray(32) { 0x02 })
+      }.toByteArray()
+      encoderFile.writeBytes(payload)
+
+      val refs = OnnxExternalDataInspector.extractExternalDataLocations(encoderFile)
+      assertEquals(setOf("encoder.onnx.data"), refs)
+
+      // Missing external data file should be flagged before native ORT init
+      val missingBefore = OnnxExternalDataInspector.findMissingExternalDataFiles(tempDir)
+      assertEquals(listOf("encoder.onnx.data"), missingBefore)
+
+      // Once present and non-empty, validation passes
+      File(tempDir, "encoder.onnx.data").writeBytes(byteArrayOf(1, 2, 3, 4))
+      val missingAfter = OnnxExternalDataInspector.findMissingExternalDataFiles(tempDir)
+      assertTrue(missingAfter.isEmpty())
+    } finally {
+      tempDir.deleteRecursively()
+    }
+  }
+
+  @Test
+  fun decodesAndResamplesStereo48kWavTo16kMono() {
+    val sampleRate = 48_000
+    val channels = 2
+    val frames = 4800 // 0.1s at 48kHz -> 1600 samples at 16kHz
+    val dataSize = frames * channels * 2
+    val bb = java.nio.ByteBuffer.allocate(44 + dataSize).order(java.nio.ByteOrder.LITTLE_ENDIAN)
+    bb.put("RIFF".toByteArray(Charsets.US_ASCII))
+    bb.putInt(36 + dataSize)
+    bb.put("WAVE".toByteArray(Charsets.US_ASCII))
+    bb.put("fmt ".toByteArray(Charsets.US_ASCII))
+    bb.putInt(16)
+    bb.putShort(1) // PCM
+    bb.putShort(channels.toShort())
+    bb.putInt(sampleRate)
+    bb.putInt(sampleRate * channels * 2)
+    bb.putShort((channels * 2).toShort())
+    bb.putShort(16)
+    bb.put("data".toByteArray(Charsets.US_ASCII))
+    bb.putInt(dataSize)
+    for (i in 0 until frames) {
+      val s = (1000).toShort()
+      bb.putShort(s)
+      bb.putShort(s)
+    }
+
+    val decoded = com.example.speech.WavAudioLoader.readWavAs16kMono(bb.array().inputStream())
+    assertEquals(1600, decoded.pcm16kMono.size)
+    assertEquals(1000.toShort(), decoded.pcm16kMono[500])
+    assertEquals(100L, decoded.durationMs)
+  }
+
+  @Test
+  fun decisionModelRoutesMessageRepliesToVoiceMic() {
+    val smsDecision = com.example.ime.KeyboardContextDecisionModel.resolve(
+      signals = com.example.ime.InputFieldSignals(
+        inputType = android.text.InputType.TYPE_CLASS_TEXT or
+          android.text.InputType.TYPE_TEXT_VARIATION_SHORT_MESSAGE,
+        imeOptions = android.view.inputmethod.EditorInfo.IME_ACTION_SEND,
+        packageName = "com.google.android.apps.messaging",
+        hintText = "Text message"
+      ),
+      defaultPreference = com.example.data.model.DefaultKeyboardView.SMART_CONTEXT
+    )
+    assertEquals(com.example.data.model.KeyboardPanelMode.VOICE, smsDecision.panelMode)
+    assertEquals(com.example.ime.InputContextCategory.MESSAGE_REPLY, smsDecision.category)
+
+    val whatsappDecision = com.example.ime.KeyboardContextDecisionModel.resolve(
+      signals = com.example.ime.InputFieldSignals(
+        inputType = android.text.InputType.TYPE_CLASS_TEXT or
+          android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE,
+        imeOptions = android.view.inputmethod.EditorInfo.IME_ACTION_NONE,
+        packageName = "com.whatsapp",
+        hintText = "Message"
+      ),
+      defaultPreference = com.example.data.model.DefaultKeyboardView.SMART_CONTEXT
+    )
+    assertEquals(com.example.data.model.KeyboardPanelMode.VOICE, whatsappDecision.panelMode)
+
+    // Web chat reply inside Chrome still opens Voice Mic
+    val webChatDecision = com.example.ime.KeyboardContextDecisionModel.resolve(
+      signals = com.example.ime.InputFieldSignals(
+        inputType = android.text.InputType.TYPE_CLASS_TEXT or
+          android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE,
+        imeOptions = android.view.inputmethod.EditorInfo.IME_ACTION_SEND,
+        packageName = "com.android.chrome",
+        hintText = "Write a reply"
+      ),
+      defaultPreference = com.example.data.model.DefaultKeyboardView.SMART_CONTEXT
+    )
+    assertEquals(com.example.data.model.KeyboardPanelMode.VOICE, webChatDecision.panelMode)
+  }
+
+  @Test
+  fun decisionModelRoutesAddressBarSearchAndPasswordsToQwerty() {
+    val chromeAddressBar = com.example.ime.KeyboardContextDecisionModel.resolve(
+      signals = com.example.ime.InputFieldSignals(
+        inputType = android.text.InputType.TYPE_CLASS_TEXT or
+          android.text.InputType.TYPE_TEXT_VARIATION_URI,
+        imeOptions = android.view.inputmethod.EditorInfo.IME_ACTION_GO,
+        packageName = "com.android.chrome",
+        hintText = "Search or type web address"
+      ),
+      defaultPreference = com.example.data.model.DefaultKeyboardView.SMART_CONTEXT
+    )
+    assertEquals(com.example.data.model.KeyboardPanelMode.QWERTY, chromeAddressBar.panelMode)
+    assertEquals(com.example.ime.InputContextCategory.ADDRESS_BAR, chromeAddressBar.category)
+
+    val searchBox = com.example.ime.KeyboardContextDecisionModel.resolve(
+      signals = com.example.ime.InputFieldSignals(
+        inputType = android.text.InputType.TYPE_CLASS_TEXT,
+        imeOptions = android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH,
+        packageName = "com.google.android.apps.messaging",
+        hintText = "Search conversations"
+      ),
+      defaultPreference = com.example.data.model.DefaultKeyboardView.SMART_CONTEXT
+    )
+    assertEquals(com.example.data.model.KeyboardPanelMode.QWERTY, searchBox.panelMode)
+    assertEquals(com.example.ime.InputContextCategory.SEARCH_BAR, searchBox.category)
+
+    val genericSingleLine = com.example.ime.KeyboardContextDecisionModel.resolve(
+      signals = com.example.ime.InputFieldSignals(
+        inputType = android.text.InputType.TYPE_CLASS_TEXT,
+        imeOptions = android.view.inputmethod.EditorInfo.IME_ACTION_NEXT,
+        packageName = "com.example.forms",
+        hintText = "First name"
+      ),
+      defaultPreference = com.example.data.model.DefaultKeyboardView.SMART_CONTEXT
+    )
+    assertEquals(com.example.data.model.KeyboardPanelMode.QWERTY, genericSingleLine.panelMode)
+
+    // Password always stays QWERTY even in VOICE_FIRST mode
+    val passwordField = com.example.ime.KeyboardContextDecisionModel.resolve(
+      signals = com.example.ime.InputFieldSignals(
+        inputType = android.text.InputType.TYPE_CLASS_TEXT or
+          android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD,
+        imeOptions = android.view.inputmethod.EditorInfo.IME_ACTION_DONE,
+        packageName = "com.example.app"
+      ),
+      defaultPreference = com.example.data.model.DefaultKeyboardView.VOICE_FIRST
+    )
+    assertEquals(com.example.data.model.KeyboardPanelMode.QWERTY, passwordField.panelMode)
+    assertEquals(com.example.ime.InputContextCategory.CREDENTIAL, passwordField.category)
+  }
+
+  @Test
+  fun decisionModelRoutesCalculatorAndNumberInputsToNumericKeypad() {
+    val calculatorApp = com.example.ime.KeyboardContextDecisionModel.resolve(
+      signals = com.example.ime.InputFieldSignals(
+        inputType = android.text.InputType.TYPE_CLASS_TEXT,
+        imeOptions = android.view.inputmethod.EditorInfo.IME_ACTION_DONE,
+        packageName = "com.google.android.calculator"
+      ),
+      defaultPreference = com.example.data.model.DefaultKeyboardView.SMART_CONTEXT
+    )
+    assertEquals(com.example.data.model.KeyboardPanelMode.NUMERIC, calculatorApp.panelMode)
+    assertEquals(com.example.ime.NumericKeypadVariant.CALCULATOR, calculatorApp.numericVariant)
+    assertEquals(com.example.ime.InputContextCategory.CALCULATOR, calculatorApp.category)
+
+    val decimalNumber = com.example.ime.KeyboardContextDecisionModel.resolve(
+      signals = com.example.ime.InputFieldSignals(
+        inputType = android.text.InputType.TYPE_CLASS_NUMBER or
+          android.text.InputType.TYPE_NUMBER_FLAG_DECIMAL or
+          android.text.InputType.TYPE_NUMBER_FLAG_SIGNED,
+        imeOptions = android.view.inputmethod.EditorInfo.IME_ACTION_DONE,
+        packageName = "com.example.finance"
+      ),
+      defaultPreference = com.example.data.model.DefaultKeyboardView.SMART_CONTEXT
+    )
+    assertEquals(com.example.data.model.KeyboardPanelMode.NUMERIC, decimalNumber.panelMode)
+    assertEquals(com.example.ime.NumericKeypadVariant.CALCULATOR, decimalNumber.numericVariant)
+
+    val phoneInput = com.example.ime.KeyboardContextDecisionModel.resolve(
+      signals = com.example.ime.InputFieldSignals(
+        inputType = android.text.InputType.TYPE_CLASS_PHONE,
+        imeOptions = android.view.inputmethod.EditorInfo.IME_ACTION_DONE
+      ),
+      defaultPreference = com.example.data.model.DefaultKeyboardView.SMART_CONTEXT
+    )
+    assertEquals(com.example.data.model.KeyboardPanelMode.NUMERIC, phoneInput.panelMode)
+    assertEquals(com.example.ime.NumericKeypadVariant.PHONE, phoneInput.numericVariant)
+  }
+}

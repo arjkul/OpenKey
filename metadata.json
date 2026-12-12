@@ -1,0 +1,6 @@
+{
+  "name": "HandyKey",
+  "description": "Open-source, privacy-first local speech-to-text and QWERTY Android keyboard powered by Google AI Core and downloadable offline speech models.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
