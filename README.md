@@ -1,0 +1,118 @@
+<h1 align="center">OpenKey</h1>
+
+<p align="center">
+  <b>A voice-first Android keyboard that transcribes your speech with local models, on your phone.</b><br>
+  Whisper · Cohere Transcribe · NVIDIA Parakeet · Moonshine · SenseVoice · Vosk · Google AI Core
+</p>
+
+<p align="center">
+  <img src="docs/openkey-demo.gif" width="300" alt="OpenKey demo: choosing a local speech model, the mic opening automatically in a message box, on-device transcription with Cohere Transcribe, and the Smart Auto keyboard setting">
+</p>
+
+> The app currently installs as **HandyKey**: that is its name on the home screen and in your keyboard list.
+
+---
+
+## Why OpenKey?
+
+On the desktop, [Handy](https://github.com/cjpais/Handy) made local, open-source speech-to-text easy: press a key, talk, and the text lands in whatever box you're in. Android had nothing like it. The free default keyboard opens to QWERTY every time, and you can't choose which speech model does the listening.
+
+OpenKey brings that idea to Android as a real system keyboard (an IME):
+
+- **Your choice of model.** Download Whisper, Cohere Transcribe, Parakeet and others from Hugging Face, or use what's already on the phone.
+- **Runs on the device.** Recognition and cleanup happen on your phone. The network is used only to download models.
+- **The keyboard opens in the right mode.** A small decision model picks voice, QWERTY or a number pad based on the field you tapped.
+
+## Features
+
+- 🎙️ **Voice-first keyboard.** Use tap-to-toggle, or hold-to-talk with a hands-free lock. Words can stream into the field as you speak.
+- 🧠 **Smart Auto keyboard surface.** The mic opens in chat and reply boxes, QWERTY in address bars, search, email and password fields, and a number pad for calculators, PINs and phone numbers. You can also set the keyboard to always open on voice or always on QWERTY.
+- 📦 **Model manager.** Download, switch and delete models in the app, or import any Sherpa-ONNX model repo from Hugging Face (`owner/repo`).
+- ✨ **On-device polish (optional).** Filler-word and stutter removal, plus Proofread, Shorten, Formal, Friendly and Expand rewrites through Google AI Core (Gemini Nano) on phones that support it.
+- 🗂️ **Vault.** Your transcription history is stored locally and can be searched. You can also add a personal dictionary for names and jargon, and voice snippets such as *"my email"*.
+- 🧪 **Studio scratchpad.** Test any model with a sample clip, a TTS voice or your own `.wav` file. You can also see which keyboard the decision model would pick for a message box, an address bar, a calculator or a search box.
+
+## Supported models
+
+| Model | Engine | Languages | Approx. size |
+|---|---|---|---|
+| OpenAI Whisper Tiny EN (int8) | Sherpa-ONNX | English | ~100 MB |
+| Moonshine Tiny EN (int8) | Sherpa-ONNX | English | ~50 MB |
+| SenseVoice Small (int8) | Sherpa-ONNX | EN, ZH, JA, KO, Cantonese | ~230 MB |
+| NVIDIA Parakeet TDT 0.6B v3 (int8) | Sherpa-ONNX | 25 European languages | ~640 MB |
+| Cohere Transcribe 14-Lang (int8) | Sherpa-ONNX | 14 languages | ~2.7 GB |
+| Vosk Compact | Vosk | EN-US, EN-IN, ES, FR, DE, JA, PT | 30–50 MB each |
+| Google AI Core Speech (Advanced / Basic) | ML Kit GenAI | English (US) | System-managed |
+| Android on-device recognizer | Android | System default | Built in (fallback) |
+
+Any other Sherpa-ONNX export on Hugging Face can be added with **Models → Import HF Repo**. Each model has its own license, so check its model card before you redistribute it.
+
+## How Smart Auto decides
+
+The keyboard reads only the standard metadata Android gives every keyboard about the focused field (`EditorInfo`): the input type, the IME action, the hint text, the field name and the app's package name. It doesn't use an Accessibility Service, and it doesn't read the screen.
+
+| Field | Opens |
+|---|---|
+| Phone number, number, date, or calculator app | Number pad |
+| Password | QWERTY (always, whatever your settings) |
+| URL / address bar, search box, email or login | QWERTY |
+| Message, reply, comment, multi-line compose, or a field with a **Send** action | 🎙️ Voice |
+| Anything else | QWERTY |
+
+The logic lives in [`KeyboardContextDecisionModel.kt`](app/src/main/java/com/example/ime/KeyboardContextDecisionModel.kt) and is plain Kotlin, so it's easy to tweak.
+
+## Install
+
+1. **Get the APK.** Download it from [Releases](https://github.com/arjkul/OpenKey/releases), or build it yourself (see below).
+2. **Open the app.** The *Keyboard Readiness* card walks you through three steps:
+   - grant microphone access
+   - enable **HandyKey Voice Keyboard** in system keyboard settings
+   - switch your active keyboard to it
+3. **Choose a model.** Go to **Models** and download one. *Whisper Tiny EN* is a quick first test; *Cohere Transcribe* and *Parakeet* are more accurate but much larger.
+4. **Try it out.** Tap any message box and talk.
+
+**Requirements:** Android 8.0+ (API 26). The Google AI Core features need a phone that supports Gemini Nano; everything else runs on any phone with enough storage and RAM for the model you choose.
+
+## Build from source
+
+You'll need Android Studio (recent enough for AGP 9) and JDK 17+.
+
+```bash
+git clone https://github.com/arjkul/OpenKey.git
+cd OpenKey
+
+# The debug build is signed with ./debug.keystore, which isn't committed.
+# Create one once (or copy ~/.android/debug.keystore here):
+keytool -genkeypair -v -keystore debug.keystore -storepass android \
+  -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 \
+  -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
+
+./gradlew assembleDebug
+adb install -r app/build/outputs/apk/debug/app-debug.apk
+```
+
+The build needs no API keys or secrets. The first build downloads the sherpa-onnx Android library from Hugging Face. Release builds read `KEYSTORE_PATH`, `STORE_PASSWORD` and `KEY_PASSWORD` from the environment.
+
+## Known issues
+
+- **Screen recorders can take the mic.** If a screen recorder is capturing microphone audio, the keyboard may get only silence and show *"No microphone signal received"*. To record a demo, set the recorder's audio to *None* or *Device audio*.
+- **Big models need patience.** Cohere Transcribe is about 2.7 GB. The first load and the first transcription take a while on mid-range phones.
+- **Vibe-coded.** This app was built largely with AI coding tools. It works on my phone, but expect rough edges. Bug reports and PRs are very welcome.
+
+## Privacy
+
+- Audio is processed on the device. Nothing is uploaded, and there's no account or analytics.
+- Internet access is used only to download models (and the optional sample clip) from Hugging Face and Alpha Cephei.
+- Your transcription history and dictionary are stored in a local database on the phone.
+
+## Credits
+
+- [Handy](https://github.com/cjpais/Handy) by CJ Pais inspired this project.
+- [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) (k2-fsa) provides the on-device runtime, and [csukuangfj](https://huggingface.co/csukuangfj) on Hugging Face provides the model exports.
+- [Vosk](https://alphacephei.com/vosk/) (Alpha Cephei) provides the compact streaming models.
+- Google ML Kit GenAI (AI Core) provides on-device speech, proofreading and rewriting.
+- The model families come from OpenAI (Whisper), Cohere, NVIDIA (Parakeet), Moonshine and SenseVoice.
+
+## License
+
+[MIT](LICENSE)
