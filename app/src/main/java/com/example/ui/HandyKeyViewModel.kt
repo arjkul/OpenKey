@@ -16,6 +16,7 @@ import com.example.HandyKeyApplication
 import com.example.data.local.DictionaryRuleEntity
 import com.example.data.local.DownloadedModelEntity
 import com.example.data.local.TranscriptionEntryEntity
+import com.example.data.model.AppThemeMode
 import com.example.data.model.DefaultKeyboardView
 import com.example.data.model.DictationTriggerMode
 import com.example.data.model.DictionaryRuleType
@@ -695,6 +696,14 @@ class HandyKeyViewModel(application: Application) : AndroidViewModel(application
         _scratchpadPanelMode.value = decision.panelMode
         _scratchpadNumericVariant.value = decision.numericVariant
         _scratchpadContextBadge.value = decision.category.badgeLabel
+    }
+
+    fun setThemeMode(mode: AppThemeMode) {
+        viewModelScope.launch { repository.preferences.setThemeMode(mode) }
+    }
+
+    fun setDynamicColorEnabled(enabled: Boolean) {
+        viewModelScope.launch { repository.preferences.setDynamicColorEnabled(enabled) }
     }
 
     fun setRemoveFillerWords(enabled: Boolean) {

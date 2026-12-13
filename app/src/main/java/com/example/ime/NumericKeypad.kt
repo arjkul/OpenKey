@@ -312,8 +312,8 @@ private fun RowScope.NumericKeycap(
     var pressed by remember { mutableStateOf(false) }
     val bg = when {
         pressed -> MaterialTheme.colorScheme.surfaceContainerHighest
-        spec.isOperator -> MaterialTheme.colorScheme.surfaceContainer
-        else -> MaterialTheme.colorScheme.surfaceContainerHigh
+        spec.isOperator -> MaterialTheme.colorScheme.secondaryContainer
+        else -> MaterialTheme.colorScheme.surfaceContainerLowest
     }
     Surface(
         modifier = Modifier
@@ -331,18 +331,20 @@ private fun RowScope.NumericKeycap(
                     }
                 )
             },
-        shape = RoundedCornerShape(10.dp),
+        shape = RoundedCornerShape(12.dp),
         color = bg,
-        border = BorderStroke(
-            width = 1.dp,
-            color = if (pressed) {
-                MaterialTheme.colorScheme.primary.copy(alpha = 0.7f)
-            } else if (spec.isOperator) {
-                MaterialTheme.colorScheme.outline.copy(alpha = 0.7f)
-            } else {
-                MaterialTheme.colorScheme.outlineVariant
-            }
-        )
+        border = if (spec.isOperator) {
+            null
+        } else {
+            BorderStroke(
+                width = 1.dp,
+                color = if (pressed) {
+                    MaterialTheme.colorScheme.primary.copy(alpha = 0.65f)
+                } else {
+                    MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)
+                }
+            )
+        }
     ) {
         Box(contentAlignment = Alignment.Center) {
             Text(
@@ -352,7 +354,7 @@ private fun RowScope.NumericKeycap(
                     fontWeight = if (spec.isOperator) FontWeight.SemiBold else FontWeight.Medium
                 ),
                 color = if (spec.isOperator) {
-                    MaterialTheme.colorScheme.secondary
+                    MaterialTheme.colorScheme.onSecondaryContainer
                 } else {
                     MaterialTheme.colorScheme.onSurface
                 }
@@ -375,15 +377,14 @@ private fun RowScope.NumericActionKeycap(
             .pointerInput(label) {
                 detectTapGestures(onTap = { onClick() })
             },
-        shape = RoundedCornerShape(10.dp),
-        color = MaterialTheme.colorScheme.surfaceContainer,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+        shape = RoundedCornerShape(12.dp),
+        color = MaterialTheme.colorScheme.secondaryContainer
     ) {
         Box(contentAlignment = Alignment.Center) {
             Text(
                 text = label,
                 style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.onSurface
+                color = MaterialTheme.colorScheme.onSecondaryContainer
             )
         }
     }
@@ -399,15 +400,14 @@ private fun RowScope.NumericSpaceKeycap(onSpace: () -> Unit) {
             .pointerInput(Unit) {
                 detectTapGestures(onTap = { onSpace() })
             },
-        shape = RoundedCornerShape(10.dp),
-        color = MaterialTheme.colorScheme.surfaceContainer,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+        shape = RoundedCornerShape(12.dp),
+        color = MaterialTheme.colorScheme.secondaryContainer
     ) {
         Box(contentAlignment = Alignment.Center) {
             Icon(
                 imageVector = Icons.Filled.SpaceBar,
                 contentDescription = stringResource(R.string.cd_space),
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                tint = MaterialTheme.colorScheme.onSecondaryContainer,
                 modifier = Modifier.size(18.dp)
             )
         }
@@ -442,19 +442,18 @@ private fun RowScope.NumericRepeatingBackspace(onBackspace: () -> Unit) {
                     }
                 )
             },
-        shape = RoundedCornerShape(10.dp),
+        shape = RoundedCornerShape(12.dp),
         color = if (pressed) {
             MaterialTheme.colorScheme.surfaceContainerHighest
         } else {
-            MaterialTheme.colorScheme.surfaceContainer
-        },
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+            MaterialTheme.colorScheme.secondaryContainer
+        }
     ) {
         Box(contentAlignment = Alignment.Center) {
             Icon(
                 imageVector = Icons.AutoMirrored.Filled.Backspace,
                 contentDescription = stringResource(R.string.cd_backspace),
-                tint = MaterialTheme.colorScheme.onSurface,
+                tint = MaterialTheme.colorScheme.onSecondaryContainer,
                 modifier = Modifier.size(20.dp)
             )
         }
@@ -474,7 +473,7 @@ private fun RowScope.NumericEnterKeycap(
             .pointerInput(Unit) {
                 detectTapGestures(onTap = { onEnter() })
             },
-        shape = RoundedCornerShape(10.dp),
+        shape = RoundedCornerShape(24.dp),
         color = MaterialTheme.colorScheme.primary
     ) {
         Box(contentAlignment = Alignment.Center) {

@@ -11,6 +11,7 @@ import android.os.VibratorManager
 import android.provider.Settings
 import android.view.inputmethod.InputMethodManager
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
@@ -62,6 +63,7 @@ import com.example.ui.screens.SettingsScreen
 import com.example.ui.screens.StudioScreen
 import com.example.ui.screens.VaultScreen
 import com.example.ui.theme.HandyKeyTheme
+import com.example.ui.theme.resolveDarkTheme
 
 private enum class StudioDestination(
     val labelRes: Int,
@@ -80,23 +82,65 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         setContent {
-            HandyKeyTheme {
-                HandyKeyCompanionApp()
-            }
+            HandyKeyCompanionApp(
+                onUpdateSystemBars = { isDark ->
+                    enableEdgeToEdge(
+                        statusBarStyle = if (isDark) {
+                            SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
+                        } else {
+                            SystemBarStyle.light(
+                                android.graphics.Color.TRANSPARENT,
+                                android.graphics.Color.TRANSPARENT
+                            )
+                        },
+                        navigationBarStyle = if (isDark) {
+                            SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
+                        } else {
+                            SystemBarStyle.light(
+                                android.graphics.Color.TRANSPARENT,
+                                android.graphics.Color.TRANSPARENT
+                            )
+                        }
+                    )
+                }
+            )
         }
     }
 }
 
 @Composable
 private fun HandyKeyCompanionApp(
+    onUpdateSystemBars: (Boolean) -> Unit,
     viewModel: HandyKeyViewModel = viewModel()
+) {
+    val preferences by viewModel.preferences.collectAsStateWithLifecycle()
+    val isDarkTheme = resolveDarkTheme(preferences.themeMode)
+
+    DisposableEffect(isDarkTheme) {
+        onUpdateSystemBars(isDarkTheme)
+        onDispose {}
+    }
+
+    HandyKeyTheme(
+        themeMode = preferences.themeMode,
+        dynamicColor = preferences.dynamicColorEnabled
+    ) {
+        HandyKeyCompanionShell(
+            preferences = preferences,
+            viewModel = viewModel
+        )
+    }
+}
+
+@Composable
+private fun HandyKeyCompanionShell(
+    preferences: com.example.data.preferences.KeyboardPreferences,
+    viewModel: HandyKeyViewModel
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
 
     var currentTab by rememberSaveable { mutableStateOf(StudioDestination.STUDIO) }
-
-    val preferences by viewModel.preferences.collectAsStateWithLifecycle()
     val readiness by viewModel.readiness.collectAsStateWithLifecycle()
     val stats by viewModel.dictationStats.collectAsStateWithLifecycle()
     val aiCoreState by viewModel.aiCoreState.collectAsStateWithLifecycle()
@@ -175,12 +219,12 @@ private fun HandyKeyCompanionApp(
 
         Scaffold(
             modifier = Modifier.fillMaxSize(),
-            containerColor = MaterialTheme.colorScheme.background,
+            containerColor = MaterialTheme.colorScheme.surface,
             contentWindowInsets = WindowInsets.safeDrawing,
             bottomBar = {
                 if (!useNavRail) {
                     NavigationBar(
-                        containerColor = MaterialTheme.colorScheme.surface
+                        containerColor = MaterialTheme.colorScheme.surfaceContainer
                     ) {
                         StudioDestination.entries.forEach { dest ->
                             val selected = currentTab == dest
@@ -208,7 +252,7 @@ private fun HandyKeyCompanionApp(
             ) {
                 if (useNavRail) {
                     NavigationRail(
-                        containerColor = MaterialTheme.colorScheme.surface
+                        containerColor = MaterialTheme.colorScheme.surfaceContainer
                     ) {
                         StudioDestination.entries.forEach { dest ->
                             val selected = currentTab == dest
@@ -314,6 +358,8 @@ private fun HandyKeyCompanionApp(
 
                     StudioDestination.SETTINGS -> SettingsScreen(
                         preferences = preferences,
+                        onSetThemeMode = viewModel::setThemeMode,
+                        onSetDynamicColor = viewModel::setDynamicColorEnabled,
                         onSetTriggerMode = viewModel::setTriggerMode,
                         onSetDefaultKeyboardView = viewModel::setDefaultKeyboardView,
                         onSetRemoveFillerWords = viewModel::setRemoveFillerWords,

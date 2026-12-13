@@ -119,12 +119,12 @@ fun HandyKeyKeyboardRoot(
 ) {
     Surface(
         modifier = modifier.fillMaxWidth(),
-        color = MaterialTheme.colorScheme.background
+        color = MaterialTheme.colorScheme.surfaceContainer
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {
             HorizontalDivider(
                 thickness = 1.dp,
-                color = MaterialTheme.colorScheme.outlineVariant
+                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)
             )
 
             // Top Utility Strip
@@ -299,7 +299,7 @@ private fun KeyboardUtilityStrip(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .background(MaterialTheme.colorScheme.surface)
+            .background(MaterialTheme.colorScheme.surfaceContainer)
             .padding(horizontal = 8.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp)
@@ -310,21 +310,17 @@ private fun KeyboardUtilityStrip(
             modifier = Modifier
                 .height(36.dp)
                 .testTag("kb_mode_switch")
-                .clip(RoundedCornerShape(10.dp))
+                .clip(RoundedCornerShape(18.dp))
                 .clickable(onClick = onSwitchVoiceOrQwerty),
-            shape = RoundedCornerShape(10.dp),
+            shape = RoundedCornerShape(18.dp),
             color = if (isVoice) {
-                MaterialTheme.colorScheme.surfaceContainerHigh
+                MaterialTheme.colorScheme.secondaryContainer
             } else {
                 MaterialTheme.colorScheme.primaryContainer
-            },
-            border = BorderStroke(
-                1.dp,
-                if (isVoice) MaterialTheme.colorScheme.outlineVariant else MaterialTheme.colorScheme.primary
-            )
+            }
         ) {
             Row(
-                modifier = Modifier.padding(horizontal = 10.dp),
+                modifier = Modifier.padding(horizontal = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(5.dp)
             ) {
@@ -333,13 +329,21 @@ private fun KeyboardUtilityStrip(
                     contentDescription = stringResource(
                         if (isVoice) R.string.cd_switch_qwerty else R.string.cd_switch_voice
                     ),
-                    tint = if (isVoice) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.primary,
+                    tint = if (isVoice) {
+                        MaterialTheme.colorScheme.onSecondaryContainer
+                    } else {
+                        MaterialTheme.colorScheme.onPrimaryContainer
+                    },
                     modifier = Modifier.size(16.dp)
                 )
                 Text(
                     text = if (isVoice) "ABC" else "Voice",
                     style = MaterialTheme.typography.labelLarge,
-                    color = if (isVoice) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.primary
+                    color = if (isVoice) {
+                        MaterialTheme.colorScheme.onSecondaryContainer
+                    } else {
+                        MaterialTheme.colorScheme.onPrimaryContainer
+                    }
                 )
             }
         }
@@ -350,11 +354,11 @@ private fun KeyboardUtilityStrip(
                 .weight(1f)
                 .height(36.dp)
                 .testTag("kb_cycle_model")
-                .clip(RoundedCornerShape(10.dp))
+                .clip(RoundedCornerShape(18.dp))
                 .clickable(onClick = onCycleModel),
-            shape = RoundedCornerShape(10.dp),
-            color = MaterialTheme.colorScheme.surfaceContainer,
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+            shape = RoundedCornerShape(18.dp),
+            color = MaterialTheme.colorScheme.surfaceContainerLowest,
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f))
         ) {
             Row(
                 modifier = Modifier.padding(horizontal = 10.dp),
@@ -365,7 +369,7 @@ private fun KeyboardUtilityStrip(
                     modifier = Modifier
                         .size(7.dp)
                         .clip(CircleShape)
-                        .background(MaterialTheme.colorScheme.secondary)
+                        .background(MaterialTheme.colorScheme.primary)
                 )
                 Text(
                     text = activeModel.shortBadge,
@@ -378,7 +382,7 @@ private fun KeyboardUtilityStrip(
                     text = detectedContextBadge ?: activeModel.languageLabel,
                     style = MaterialTheme.typography.bodySmall,
                     color = if (detectedContextBadge != null) {
-                        MaterialTheme.colorScheme.secondary
+                        MaterialTheme.colorScheme.primary
                     } else {
                         MaterialTheme.colorScheme.onSurfaceVariant
                     },
@@ -438,20 +442,29 @@ private fun UtilityIconChip(
         modifier = Modifier
             .size(36.dp)
             .testTag(testTag)
-            .clip(RoundedCornerShape(10.dp))
+            .clip(CircleShape)
             .clickable(onClick = onClick),
-        shape = RoundedCornerShape(10.dp),
-        color = if (isSelected) MaterialTheme.colorScheme.tertiaryContainer else MaterialTheme.colorScheme.surfaceContainer,
-        border = BorderStroke(
-            1.dp,
-            if (isSelected) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.outlineVariant
-        )
+        shape = CircleShape,
+        color = if (isSelected) {
+            MaterialTheme.colorScheme.tertiaryContainer
+        } else {
+            MaterialTheme.colorScheme.surfaceContainerLowest
+        },
+        border = if (isSelected) {
+            null
+        } else {
+            BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f))
+        }
     ) {
         Box(contentAlignment = Alignment.Center) {
             Icon(
                 imageVector = icon,
                 contentDescription = contentDescription,
-                tint = if (isSelected) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.onSurfaceVariant,
+                tint = if (isSelected) {
+                    MaterialTheme.colorScheme.onTertiaryContainer
+                } else {
+                    MaterialTheme.colorScheme.onSurfaceVariant
+                },
                 modifier = Modifier.size(18.dp)
             )
         }
@@ -759,15 +772,15 @@ private fun VoiceDeckPanel(
                     modifier = Modifier
                         .height(28.dp)
                         .testTag("kb_lock_handsfree")
-                        .clip(RoundedCornerShape(8.dp))
+                        .clip(RoundedCornerShape(14.dp))
                         .clickable(onClick = onLockHandsFree),
-                    shape = RoundedCornerShape(8.dp),
+                    shape = RoundedCornerShape(14.dp),
                     color = if (dictationState.isHandsFreeLocked) {
                         MaterialTheme.colorScheme.primaryContainer
                     } else {
-                        MaterialTheme.colorScheme.surfaceContainerHigh
+                        MaterialTheme.colorScheme.surfaceContainerLowest
                     },
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary)
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.55f))
                 ) {
                     Row(
                         modifier = Modifier.padding(horizontal = 8.dp),
@@ -777,13 +790,21 @@ private fun VoiceDeckPanel(
                         Icon(
                             imageVector = if (dictationState.isHandsFreeLocked) Icons.Filled.Lock else Icons.Filled.LockOpen,
                             contentDescription = stringResource(R.string.kb_lock_handsfree),
-                            tint = MaterialTheme.colorScheme.primary,
+                            tint = if (dictationState.isHandsFreeLocked) {
+                                MaterialTheme.colorScheme.onPrimaryContainer
+                            } else {
+                                MaterialTheme.colorScheme.primary
+                            },
                             modifier = Modifier.size(13.dp)
                         )
                         Text(
                             text = stringResource(R.string.kb_lock_handsfree),
                             style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.primary
+                            color = if (dictationState.isHandsFreeLocked) {
+                                MaterialTheme.colorScheme.onPrimaryContainer
+                            } else {
+                                MaterialTheme.colorScheme.primary
+                            }
                         )
                     }
                 }
@@ -878,7 +899,11 @@ private fun VoiceDeckPanel(
                     color = if (isListening) primaryColor else primaryGlow,
                     border = BorderStroke(
                         width = 2.dp,
-                        color = if (isListening) Color.White.copy(alpha = 0.35f) else primaryColor
+                        color = if (isListening) {
+                            MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.35f)
+                        } else {
+                            primaryColor.copy(alpha = 0.45f)
+                        }
                     )
                 ) {
                     Box(
@@ -887,9 +912,9 @@ private fun VoiceDeckPanel(
                             .background(
                                 Brush.radialGradient(
                                     colors = if (isListening) {
-                                        listOf(primaryColor, primaryColor.copy(alpha = 0.85f))
+                                        listOf(primaryColor, primaryColor.copy(alpha = 0.88f))
                                     } else {
-                                        listOf(primaryGlow, MaterialTheme.colorScheme.surfaceContainerHigh)
+                                        listOf(primaryGlow, MaterialTheme.colorScheme.secondaryContainer)
                                     }
                                 )
                             ),
@@ -901,7 +926,11 @@ private fun VoiceDeckPanel(
                                 CircularProgressIndicator(
                                     modifier = Modifier.size(30.dp),
                                     strokeWidth = 3.dp,
-                                    color = if (isListening) MaterialTheme.colorScheme.onPrimary else primaryColor
+                                    color = if (isListening) {
+                                        MaterialTheme.colorScheme.onPrimary
+                                    } else {
+                                        MaterialTheme.colorScheme.onPrimaryContainer
+                                    }
                                 )
                             }
 
@@ -918,7 +947,7 @@ private fun VoiceDeckPanel(
                                 Icon(
                                     imageVector = Icons.Filled.Mic,
                                     contentDescription = stringResource(R.string.cd_mic_button),
-                                    tint = primaryColor,
+                                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
                                     modifier = Modifier.size(38.dp)
                                 )
                             }
@@ -943,24 +972,23 @@ private fun VoiceDeckPanel(
                         .fillMaxWidth()
                         .height(44.dp)
                         .testTag("voice_enter_key")
-                        .clip(RoundedCornerShape(12.dp))
+                        .clip(RoundedCornerShape(22.dp))
                         .clickable(onClick = onEnter),
-                    shape = RoundedCornerShape(12.dp),
-                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.55f))
+                    shape = RoundedCornerShape(22.dp),
+                    color = MaterialTheme.colorScheme.primary
                 ) {
                     Box(contentAlignment = Alignment.Center) {
                         if (enterActionLabel != null) {
                             Text(
                                 text = enterActionLabel,
                                 style = MaterialTheme.typography.labelLarge,
-                                color = MaterialTheme.colorScheme.primary
+                                color = MaterialTheme.colorScheme.onPrimary
                             )
                         } else {
                             Icon(
                                 imageVector = Icons.AutoMirrored.Filled.KeyboardReturn,
                                 contentDescription = stringResource(R.string.cd_enter),
-                                tint = MaterialTheme.colorScheme.primary,
+                                tint = MaterialTheme.colorScheme.onPrimary,
                                 modifier = Modifier.size(20.dp)
                             )
                         }
@@ -1000,11 +1028,11 @@ private fun VoiceSideKey(
             .fillMaxWidth()
             .height(44.dp)
             .testTag(testTag)
-            .clip(RoundedCornerShape(12.dp))
+            .clip(RoundedCornerShape(14.dp))
             .clickable(onClick = onClick),
-        shape = RoundedCornerShape(12.dp),
-        color = MaterialTheme.colorScheme.surfaceContainer,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+        shape = RoundedCornerShape(14.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerLowest,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f))
     ) {
         Box(contentAlignment = Alignment.Center) {
             Text(
@@ -1028,17 +1056,16 @@ private fun VoiceSideIconKey(
             .fillMaxWidth()
             .height(44.dp)
             .testTag(testTag)
-            .clip(RoundedCornerShape(12.dp))
+            .clip(RoundedCornerShape(14.dp))
             .clickable(onClick = onClick),
-        shape = RoundedCornerShape(12.dp),
-        color = MaterialTheme.colorScheme.surfaceContainer,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+        shape = RoundedCornerShape(14.dp),
+        color = MaterialTheme.colorScheme.secondaryContainer
     ) {
         Box(contentAlignment = Alignment.Center) {
             Icon(
                 imageVector = icon,
                 contentDescription = contentDescription,
-                tint = MaterialTheme.colorScheme.onSurface,
+                tint = MaterialTheme.colorScheme.onSecondaryContainer,
                 modifier = Modifier.size(20.dp)
             )
         }

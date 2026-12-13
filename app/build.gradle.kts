@@ -149,3 +149,18 @@ dependencies {
   "ksp"(libs.androidx.room.compiler)
   // "ksp"(libs.moshi.kotlin.codegen)
 }
+
+val copyDebugApkToRoot = tasks.register("copyDebugApkToRoot") {
+  val sourceApk = layout.buildDirectory.file("outputs/apk/debug/app-debug.apk")
+  val targetApk = rootProject.layout.projectDirectory.file("HandyKey-debug.apk")
+  inputs.file(sourceApk)
+  outputs.file(targetApk)
+  mustRunAfter("assembleDebug", "packageDebug", "createDebugApkListingFileRedirect")
+  doLast {
+    sourceApk.get().asFile.copyTo(targetApk.asFile, overwrite = true)
+  }
+}
+
+tasks.matching { it.name == "assembleDebug" }.configureEach {
+  finalizedBy(copyDebugApkToRoot)
+}

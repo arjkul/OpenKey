@@ -1,5 +1,6 @@
 package com.example.ui.screens
 
+import android.os.Build
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -31,6 +32,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
+import com.example.data.model.AppThemeMode
 import com.example.data.model.DefaultKeyboardView
 import com.example.data.model.DictationTriggerMode
 import com.example.data.preferences.KeyboardPreferences
@@ -38,6 +40,8 @@ import com.example.data.preferences.KeyboardPreferences
 @Composable
 fun SettingsScreen(
     preferences: KeyboardPreferences,
+    onSetThemeMode: (AppThemeMode) -> Unit,
+    onSetDynamicColor: (Boolean) -> Unit,
     onSetTriggerMode: (DictationTriggerMode) -> Unit,
     onSetDefaultKeyboardView: (DefaultKeyboardView) -> Unit,
     onSetRemoveFillerWords: (Boolean) -> Unit,
@@ -66,12 +70,76 @@ fun SettingsScreen(
                 )
             }
 
+            // Appearance (Android Material You / Material Design 3)
+            item {
+                Surface(
+                    shape = MaterialTheme.shapes.large,
+                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+                ) {
+                    Column(
+                        modifier = Modifier.padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Text(
+                                text = "Appearance · Material You",
+                                style = MaterialTheme.typography.titleMedium,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            Text(
+                                text = "Follows your Android Material 3 system theme across both Studio and the keyboard.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+                                SegmentedButton(
+                                    selected = preferences.themeMode == AppThemeMode.SYSTEM,
+                                    onClick = { onSetThemeMode(AppThemeMode.SYSTEM) },
+                                    shape = SegmentedButtonDefaults.itemShape(0, 3),
+                                    modifier = Modifier.testTag("setting_theme_system")
+                                ) {
+                                    Text("System", maxLines = 1)
+                                }
+                                SegmentedButton(
+                                    selected = preferences.themeMode == AppThemeMode.LIGHT,
+                                    onClick = { onSetThemeMode(AppThemeMode.LIGHT) },
+                                    shape = SegmentedButtonDefaults.itemShape(1, 3),
+                                    modifier = Modifier.testTag("setting_theme_light")
+                                ) {
+                                    Text("Light", maxLines = 1)
+                                }
+                                SegmentedButton(
+                                    selected = preferences.themeMode == AppThemeMode.DARK,
+                                    onClick = { onSetThemeMode(AppThemeMode.DARK) },
+                                    shape = SegmentedButtonDefaults.itemShape(2, 3),
+                                    modifier = Modifier.testTag("setting_theme_dark")
+                                ) {
+                                    Text("Dark", maxLines = 1)
+                                }
+                            }
+                        }
+
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                            SettingToggleRow(
+                                title = "Dynamic Color (Material You)",
+                                subtitle = "Adapt app and keyboard accents to your Android wallpaper palette.",
+                                checked = preferences.dynamicColorEnabled,
+                                testTag = "toggle_dynamic_color",
+                                onCheckedChange = onSetDynamicColor
+                            )
+                        }
+                    }
+                }
+            }
+
             // Dictation Trigger & Default Mode
             item {
                 Surface(
                     shape = MaterialTheme.shapes.large,
-                    color = MaterialTheme.colorScheme.surface,
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
                 ) {
                     Column(
                         modifier = Modifier.padding(16.dp),
@@ -184,8 +252,8 @@ fun SettingsScreen(
             item {
                 Surface(
                     shape = MaterialTheme.shapes.large,
-                    color = MaterialTheme.colorScheme.surface,
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
                 ) {
                     Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)) {
                         SettingToggleRow(

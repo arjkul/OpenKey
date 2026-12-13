@@ -7,6 +7,7 @@ import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import com.example.data.model.AppThemeMode
 import com.example.data.model.DefaultKeyboardView
 import com.example.data.model.DictationTriggerMode
 import com.example.data.model.SpeechModelCatalog
@@ -21,6 +22,8 @@ data class KeyboardPreferences(
     val activeModelId: String = SpeechModelCatalog.MODEL_AICORE_ADVANCED_EN,
     val triggerMode: DictationTriggerMode = DictationTriggerMode.TAP_TO_TOGGLE,
     val defaultKeyboardView: DefaultKeyboardView = DefaultKeyboardView.SMART_CONTEXT,
+    val themeMode: AppThemeMode = AppThemeMode.SYSTEM,
+    val dynamicColorEnabled: Boolean = true,
     val removeFillerWords: Boolean = true,
     val autoProofreadWithAiCore: Boolean = false,
     val livePartialComposing: Boolean = true,
@@ -34,6 +37,8 @@ class KeyboardPreferencesRepository(private val context: Context) {
         val ACTIVE_MODEL_ID = stringPreferencesKey("active_model_id")
         val TRIGGER_MODE = stringPreferencesKey("trigger_mode")
         val DEFAULT_KEYBOARD_VIEW = stringPreferencesKey("default_keyboard_view")
+        val THEME_MODE = stringPreferencesKey("app_theme_mode")
+        val DYNAMIC_COLOR = booleanPreferencesKey("dynamic_color_enabled")
         val REMOVE_FILLER_WORDS = booleanPreferencesKey("remove_filler_words")
         val AUTO_PROOFREAD = booleanPreferencesKey("auto_proofread_aicore")
         val LIVE_PARTIAL_COMPOSING = booleanPreferencesKey("live_partial_composing")
@@ -50,6 +55,10 @@ class KeyboardPreferencesRepository(private val context: Context) {
             defaultKeyboardView = prefs[Keys.DEFAULT_KEYBOARD_VIEW]?.let { raw ->
                 runCatching { DefaultKeyboardView.valueOf(raw) }.getOrNull()
             } ?: DefaultKeyboardView.SMART_CONTEXT,
+            themeMode = prefs[Keys.THEME_MODE]?.let { raw ->
+                runCatching { AppThemeMode.valueOf(raw) }.getOrNull()
+            } ?: AppThemeMode.SYSTEM,
+            dynamicColorEnabled = prefs[Keys.DYNAMIC_COLOR] ?: true,
             removeFillerWords = prefs[Keys.REMOVE_FILLER_WORDS] ?: true,
             autoProofreadWithAiCore = prefs[Keys.AUTO_PROOFREAD] ?: false,
             livePartialComposing = prefs[Keys.LIVE_PARTIAL_COMPOSING] ?: true,
@@ -68,6 +77,14 @@ class KeyboardPreferencesRepository(private val context: Context) {
 
     suspend fun setDefaultKeyboardView(view: DefaultKeyboardView) {
         context.handyKeyDataStore.edit { it[Keys.DEFAULT_KEYBOARD_VIEW] = view.name }
+    }
+
+    suspend fun setThemeMode(mode: AppThemeMode) {
+        context.handyKeyDataStore.edit { it[Keys.THEME_MODE] = mode.name }
+    }
+
+    suspend fun setDynamicColorEnabled(enabled: Boolean) {
+        context.handyKeyDataStore.edit { it[Keys.DYNAMIC_COLOR] = enabled }
     }
 
     suspend fun setRemoveFillerWords(enabled: Boolean) {

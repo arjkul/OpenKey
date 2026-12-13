@@ -145,7 +145,10 @@ class HandyKeyInputMethodService :
                 )
                 val activeModel = SpeechModelCatalog.findById(prefs.activeModelId, customModels)
 
-                HandyKeyTheme {
+                HandyKeyTheme(
+                    themeMode = prefs.themeMode,
+                    dynamicColor = prefs.dynamicColorEnabled
+                ) {
                     HandyKeyKeyboardRoot(
                         panelMode = currentPanelMode,
                         onPanelModeChange = { currentPanelMode = it },

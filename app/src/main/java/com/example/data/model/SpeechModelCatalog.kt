@@ -29,6 +29,12 @@ enum class DefaultKeyboardView {
     QWERTY_FIRST
 }
 
+enum class AppThemeMode {
+    SYSTEM,
+    LIGHT,
+    DARK
+}
+
 enum class KeyboardPanelMode {
     VOICE,
     QWERTY,

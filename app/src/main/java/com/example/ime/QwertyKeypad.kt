@@ -265,9 +265,9 @@ fun TactileQwertyKeypad(
                             }
                         )
                     },
-                shape = RoundedCornerShape(9.dp),
-                color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+                shape = RoundedCornerShape(10.dp),
+                color = MaterialTheme.colorScheme.surfaceContainerLowest,
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f))
             ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
@@ -295,7 +295,7 @@ fun TactileQwertyKeypad(
                     onCommitChar(".")
                 }
             )
-            // Enter / IME Action Key (Warm Coral accent)
+            // Enter / IME Action Key (Material You Primary Pill)
             Surface(
                 modifier = Modifier
                     .weight(1.65f)
@@ -309,7 +309,7 @@ fun TactileQwertyKeypad(
                             }
                         )
                     },
-                shape = RoundedCornerShape(9.dp),
+                shape = RoundedCornerShape(22.dp),
                 color = MaterialTheme.colorScheme.primary
             ) {
                 Box(contentAlignment = Alignment.Center) {
@@ -342,7 +342,7 @@ private fun RowScope.CharacterKeycap(
     val bg = if (pressed) {
         MaterialTheme.colorScheme.surfaceContainerHighest
     } else {
-        MaterialTheme.colorScheme.surfaceContainerHigh
+        MaterialTheme.colorScheme.surfaceContainerLowest
     }
     Surface(
         modifier = Modifier
@@ -359,12 +359,12 @@ private fun RowScope.CharacterKeycap(
                     }
                 )
             },
-        shape = RoundedCornerShape(8.dp),
+        shape = RoundedCornerShape(9.dp),
         color = bg,
         border = BorderStroke(
             width = 1.dp,
             color = if (pressed) MaterialTheme.colorScheme.primary.copy(alpha = 0.65f)
-            else MaterialTheme.colorScheme.outlineVariant
+            else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)
         )
     ) {
         Box(contentAlignment = Alignment.Center) {
@@ -395,15 +395,14 @@ private fun RowScope.ActionTextKeycap(
             .pointerInput(label) {
                 detectTapGestures(onTap = { onClick() })
             },
-        shape = RoundedCornerShape(8.dp),
-        color = MaterialTheme.colorScheme.surfaceContainer,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+        shape = RoundedCornerShape(10.dp),
+        color = MaterialTheme.colorScheme.secondaryContainer
     ) {
         Box(contentAlignment = Alignment.Center) {
             Text(
                 text = label,
                 style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.onSurface
+                color = MaterialTheme.colorScheme.onSecondaryContainer
             )
         }
     }
@@ -426,26 +425,21 @@ private fun RowScope.ActionIconKeycap(
             .pointerInput(Unit) {
                 detectTapGestures(onTap = { onClick() })
             },
-        shape = RoundedCornerShape(8.dp),
+        shape = RoundedCornerShape(10.dp),
         color = if (isHighlighted) {
             MaterialTheme.colorScheme.primaryContainer
         } else {
-            MaterialTheme.colorScheme.surfaceContainer
-        },
-        border = BorderStroke(
-            width = 1.dp,
-            color = if (isHighlighted) MaterialTheme.colorScheme.primary
-            else MaterialTheme.colorScheme.outlineVariant
-        )
+            MaterialTheme.colorScheme.secondaryContainer
+        }
     ) {
         Box(contentAlignment = Alignment.Center) {
             Icon(
                 imageVector = icon,
                 contentDescription = contentDescription,
                 tint = if (isHighlighted) {
-                    MaterialTheme.colorScheme.primary
+                    MaterialTheme.colorScheme.onPrimaryContainer
                 } else {
-                    MaterialTheme.colorScheme.onSurface
+                    MaterialTheme.colorScheme.onSecondaryContainer
                 },
                 modifier = Modifier.size(20.dp)
             )
@@ -484,19 +478,18 @@ private fun RowScope.RepeatingBackspaceKeycap(
                     }
                 )
             },
-        shape = RoundedCornerShape(8.dp),
+        shape = RoundedCornerShape(10.dp),
         color = if (pressed) {
             MaterialTheme.colorScheme.surfaceContainerHighest
         } else {
-            MaterialTheme.colorScheme.surfaceContainer
-        },
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+            MaterialTheme.colorScheme.secondaryContainer
+        }
     ) {
         Box(contentAlignment = Alignment.Center) {
             Icon(
                 imageVector = Icons.AutoMirrored.Filled.Backspace,
                 contentDescription = stringResource(R.string.cd_backspace),
-                tint = MaterialTheme.colorScheme.onSurface,
+                tint = MaterialTheme.colorScheme.onSecondaryContainer,
                 modifier = Modifier.size(20.dp)
             )
         }
