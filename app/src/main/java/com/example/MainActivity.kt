@@ -311,6 +311,8 @@ private fun HandyKeyCompanionShell(
                         onCycleModel = viewModel::cycleReadyModel,
                         onToggleTriggerMode = viewModel::toggleTriggerMode,
                         onCommitChar = viewModel::appendScratchpadChar,
+                        onCommitSwipedWord = viewModel::commitSwipedWordToScratchpad,
+                        onReplaceLastWord = viewModel::replaceLastScratchpadWord,
                         onBackspace = viewModel::backspaceScratchpad,
                         onEnter = { viewModel.appendScratchpadChar("\n") },
                         onUndoDictation = { viewModel.scratchpadDictationController.undoLastDictation() },
@@ -318,6 +320,15 @@ private fun HandyKeyCompanionShell(
                         onPasteHistory = viewModel::pasteHistoryToScratchpad,
                         onDismissBanner = { viewModel.scratchpadDictationController.dismissBanner() },
                         onHapticTick = performHaptic,
+                        customDictionaryWords = dictionaryRules
+                            .asSequence()
+                            .filter { it.isEnabled }
+                            .flatMap { listOf(it.spokenTrigger, it.replacementText) }
+                            .flatMap { it.split(' ') }
+                            .map { it.trim() }
+                            .filter { it.length >= 2 }
+                            .distinct()
+                            .toList(),
                         modifier = Modifier.weight(1f)
                     )
 

@@ -1,14 +1,17 @@
 package com.example.ime
 
+import android.content.Context
 import android.content.Intent
 import android.inputmethodservice.InputMethodService
 import android.os.Build
 import android.os.VibrationEffect
 import android.os.Vibrator
 import android.os.VibratorManager
+import android.text.InputType
 import android.view.KeyEvent
 import android.view.View
 import android.view.inputmethod.EditorInfo
+import android.view.inputmethod.InputMethodManager
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -72,6 +75,8 @@ class HandyKeyInputMethodService :
     private var currentContextBadge by mutableStateOf<String?>(null)
     private var enterActionLabel by mutableStateOf<String?>(null)
     private var currentEditorImeAction: Int = EditorInfo.IME_ACTION_NONE
+    private var currentEditorImeOptions: Int = 0
+    private var currentEditorInputType: Int = 0
     private var cachedPrefs: KeyboardPreferences = KeyboardPreferences()
 
     private val appContainer
@@ -143,6 +148,18 @@ class HandyKeyInputMethodService :
                 val customModels by appContainer.repository.customImportedModels.collectAsState(
                     initial = emptyList()
                 )
+                val dictionaryRules by appContainer.repository.dictionaryRules.collectAsState(
+                    initial = emptyList()
+                )
+                val customWords = dictionaryRules
+                    .asSequence()
+                    .filter { it.isEnabled }
+                    .flatMap { listOf(it.spokenTrigger, it.replacementText) }
+                    .flatMap { it.split(' ') }
+                    .map { it.trim() }
+                    .filter { it.length >= 2 }
+                    .distinct()
+                    .toList()
                 val activeModel = SpeechModelCatalog.findById(prefs.activeModelId, customModels)
 
                 HandyKeyTheme(
@@ -168,6 +185,12 @@ class HandyKeyInputMethodService :
                             dictationController.clearLastCommitted()
                             currentInputConnection?.commitText(ch, 1)
                         },
+                        onCommitSwipedWord = { word ->
+                            commitSwipedWord(word)
+                        },
+                        onReplaceLastWord = { previousLength, replacement ->
+                            replaceLastSwipedSpan(previousLength, replacement)
+                        },
                         onBackspace = { handleBackspace() },
                         onEnter = { handleEnter() },
                         onUndoDictation = { dictationController.undoLastDictation() },
@@ -185,9 +208,11 @@ class HandyKeyInputMethodService :
                                 switchToNextInputMethod(false)
                             }
                         },
+                        onShowImePicker = { showInputMethodPicker() },
                         onOpenSettings = { openCompanionStudio() },
                         onDismissBanner = { dictationController.dismissBanner() },
                         onHapticTick = { performHapticTick() },
+                        customDictionaryWords = customWords,
                         numericVariant = currentNumericVariant,
                         detectedContextBadge = currentContextBadge,
                         modifier = Modifier.navigationBarsPadding()
@@ -203,15 +228,25 @@ class HandyKeyInputMethodService :
         lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_START)
         lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_RESUME)
 
-        val imeAction = (info?.imeOptions ?: 0) and EditorInfo.IME_MASK_ACTION
+        val imeOptions = info?.imeOptions ?: 0
+        val imeAction = imeOptions and EditorInfo.IME_MASK_ACTION
+        currentEditorImeOptions = imeOptions
+        currentEditorInputType = info?.inputType ?: 0
         currentEditorImeAction = imeAction
-        enterActionLabel = when (imeAction) {
-            EditorInfo.IME_ACTION_SEARCH -> "Search"
-            EditorInfo.IME_ACTION_SEND -> "Send"
-            EditorInfo.IME_ACTION_GO -> "Go"
-            EditorInfo.IME_ACTION_NEXT -> "Next"
-            EditorInfo.IME_ACTION_DONE -> "Done"
-            else -> null
+        val isMultiLine = (currentEditorInputType and InputType.TYPE_TEXT_FLAG_MULTI_LINE) != 0
+        val noEnterAction = (imeOptions and EditorInfo.IME_FLAG_NO_ENTER_ACTION) != 0
+        enterActionLabel = if (noEnterAction) {
+            null
+        } else {
+            when (imeAction) {
+                EditorInfo.IME_ACTION_SEARCH -> "Search"
+                EditorInfo.IME_ACTION_SEND -> "Send"
+                EditorInfo.IME_ACTION_GO -> "Go"
+                EditorInfo.IME_ACTION_NEXT -> if (isMultiLine) null else "Next"
+                // Always display the Enter button instead of "Done"
+                EditorInfo.IME_ACTION_DONE -> null
+                else -> null
+            }
         }
 
         val decision = KeyboardContextDecisionModel.resolve(
@@ -251,6 +286,29 @@ class HandyKeyInputMethodService :
         super.onDestroy()
     }
 
+    private fun commitSwipedWord(word: String) {
+        val ic = currentInputConnection ?: return
+        dictationController.clearLastCommitted()
+        val before = ic.getTextBeforeCursor(1, 0)?.toString().orEmpty()
+        val needsLeadingSpace = before.isNotEmpty() && !before[0].isWhitespace() && before[0] != '(' && before[0] != '"' && before[0] != '\''
+        val payload = if (needsLeadingSpace) " $word" else word
+        ic.commitText(payload, 1)
+    }
+
+    private fun replaceLastSwipedSpan(previousLength: Int, replacement: String) {
+        val ic = currentInputConnection ?: return
+        if (previousLength <= 0) return
+        ic.beginBatchEdit()
+        ic.deleteSurroundingText(previousLength, 0)
+        ic.commitText(replacement, 1)
+        ic.endBatchEdit()
+    }
+
+    private fun showInputMethodPicker() {
+        val imm = getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager
+        imm?.showInputMethodPicker()
+    }
+
     private fun handleBackspace() {
         val ic = currentInputConnection ?: return
         val selected = ic.getSelectedText(0)
@@ -263,9 +321,16 @@ class HandyKeyInputMethodService :
 
     private fun handleEnter() {
         val ic = currentInputConnection ?: return
-        if (currentEditorImeAction != EditorInfo.IME_ACTION_NONE &&
-            currentEditorImeAction != EditorInfo.IME_ACTION_UNSPECIFIED
-        ) {
+        val noEnterAction = (currentEditorImeOptions and EditorInfo.IME_FLAG_NO_ENTER_ACTION) != 0
+        val isMultiLine = (currentEditorInputType and InputType.TYPE_TEXT_FLAG_MULTI_LINE) != 0
+        val shouldPerformExplicitAction = !noEnterAction && when (currentEditorImeAction) {
+            EditorInfo.IME_ACTION_SEARCH,
+            EditorInfo.IME_ACTION_SEND,
+            EditorInfo.IME_ACTION_GO -> true
+            EditorInfo.IME_ACTION_NEXT -> !isMultiLine
+            else -> false
+        }
+        if (shouldPerformExplicitAction) {
             ic.performEditorAction(currentEditorImeAction)
         } else {
             ic.sendKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_ENTER))

@@ -66,6 +66,7 @@
     <string name="kb_tone_friendly">Friendly</string>
     <string name="kb_tone_elaborate">Expand</string>
     <string name="kb_lock_handsfree">Lock</string>
+    <string name="kb_swipe_hint">Swiping…</string>
 
     <string name="cd_mic_button">Voice dictation button</string>
     <string name="cd_switch_qwerty">Switch to QWERTY keyboard</string>
@@ -80,4 +81,5 @@
     <string name="cd_space">Space</string>
     <string name="cd_delete">Delete</string>
     <string name="cd_pin">Pin item</string>
+    <string name="cd_swipe_suggestions">Swipe typing suggestions</string>
 </resources>

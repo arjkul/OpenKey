@@ -99,7 +99,7 @@ enum class StudioFieldPreset(
     CALCULATOR(
         label = "Calculator",
         placeholder = "Enter math expression or numbers — defaults to Numeric Keypad…",
-        enterActionLabel = "Done",
+        enterActionLabel = null,
         signals = InputFieldSignals(
             inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL or InputType.TYPE_NUMBER_FLAG_SIGNED,
             imeOptions = EditorInfo.IME_ACTION_DONE,
@@ -546,6 +546,28 @@ class HandyKeyViewModel(application: Application) : AndroidViewModel(application
         composingLength = 0
         scratchpadDictationController.clearLastCommitted()
         _scratchpadText.update { it + ch }
+    }
+
+    fun commitSwipedWordToScratchpad(word: String) {
+        composingLength = 0
+        scratchpadDictationController.clearLastCommitted()
+        _scratchpadText.update { current ->
+            val lastChar = current.lastOrNull()
+            val needsLeadingSpace = lastChar != null && !lastChar.isWhitespace() && lastChar != '(' && lastChar != '"' && lastChar != '\''
+            if (needsLeadingSpace) "$current $word" else current + word
+        }
+    }
+
+    fun replaceLastScratchpadWord(previousLength: Int, replacement: String) {
+        if (previousLength <= 0) return
+        composingLength = 0
+        _scratchpadText.update { current ->
+            if (current.length >= previousLength) {
+                current.dropLast(previousLength) + replacement
+            } else {
+                replacement
+            }
+        }
     }
 
     fun backspaceScratchpad() {

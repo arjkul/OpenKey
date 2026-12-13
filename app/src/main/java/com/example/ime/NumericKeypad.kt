@@ -24,7 +24,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -35,8 +35,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.R
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
 
 private data class NumericKeySpec(
     val display: String,
@@ -52,6 +50,7 @@ fun TactileNumericKeypad(
     onBackspace: () -> Unit,
     onEnter: () -> Unit,
     onSwitchToQwerty: () -> Unit,
+    onShowImePicker: () -> Unit = {},
     onHapticTick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -77,6 +76,7 @@ fun TactileNumericKeypad(
                 onBackspace = onBackspace,
                 onEnter = onEnter,
                 onSwitchToQwerty = onSwitchToQwerty,
+                onShowImePicker = onShowImePicker,
                 onHapticTick = onHapticTick
             )
 
@@ -86,6 +86,7 @@ fun TactileNumericKeypad(
                 onBackspace = onBackspace,
                 onEnter = onEnter,
                 onSwitchToQwerty = onSwitchToQwerty,
+                onShowImePicker = onShowImePicker,
                 onHapticTick = onHapticTick
             )
         }
@@ -170,6 +171,7 @@ private fun PhoneNumericRows(
     onBackspace: () -> Unit,
     onEnter: () -> Unit,
     onSwitchToQwerty: () -> Unit,
+    onShowImePicker: () -> Unit,
     onHapticTick: () -> Unit
 ) {
     Row(
@@ -219,10 +221,16 @@ private fun PhoneNumericRows(
         )
         NumericKeycap(NumericKeySpec("0"), onCommitChar, onHapticTick)
         NumericKeycap(NumericKeySpec("+", "+", isOperator = true), onCommitChar, onHapticTick)
-        NumericSpaceKeycap(onSpace = {
-            onHapticTick()
-            onCommitChar(" ")
-        })
+        NumericSpaceKeycap(
+            onSpace = {
+                onHapticTick()
+                onCommitChar(" ")
+            },
+            onLongPressImePicker = {
+                onHapticTick()
+                onShowImePicker()
+            }
+        )
         NumericEnterKeycap(
             label = enterActionLabel,
             onEnter = {
@@ -240,6 +248,7 @@ private fun StandardNumericRows(
     onBackspace: () -> Unit,
     onEnter: () -> Unit,
     onSwitchToQwerty: () -> Unit,
+    onShowImePicker: () -> Unit,
     onHapticTick: () -> Unit
 ) {
     Row(
@@ -289,10 +298,16 @@ private fun StandardNumericRows(
         )
         NumericKeycap(NumericKeySpec("0"), onCommitChar, onHapticTick)
         NumericKeycap(NumericKeySpec("."), onCommitChar, onHapticTick)
-        NumericSpaceKeycap(onSpace = {
-            onHapticTick()
-            onCommitChar(" ")
-        })
+        NumericSpaceKeycap(
+            onSpace = {
+                onHapticTick()
+                onCommitChar(" ")
+            },
+            onLongPressImePicker = {
+                onHapticTick()
+                onShowImePicker()
+            }
+        )
         NumericEnterKeycap(
             label = enterActionLabel,
             onEnter = {
@@ -391,17 +406,27 @@ private fun RowScope.NumericActionKeycap(
 }
 
 @Composable
-private fun RowScope.NumericSpaceKeycap(onSpace: () -> Unit) {
+private fun RowScope.NumericSpaceKeycap(
+    onSpace: () -> Unit,
+    onLongPressImePicker: () -> Unit
+) {
+    var pressed by remember { mutableStateOf(false) }
     Surface(
         modifier = Modifier
             .weight(1f)
             .height(48.dp)
             .testTag("num_key_space")
-            .pointerInput(Unit) {
-                detectTapGestures(onTap = { onSpace() })
-            },
+            .spacebarLongPressImeGesture(
+                onPressedChange = { pressed = it },
+                onSpaceTap = onSpace,
+                onLongPressOpenImePicker = onLongPressImePicker
+            ),
         shape = RoundedCornerShape(12.dp),
-        color = MaterialTheme.colorScheme.secondaryContainer
+        color = if (pressed) {
+            MaterialTheme.colorScheme.surfaceContainerHighest
+        } else {
+            MaterialTheme.colorScheme.secondaryContainer
+        }
     ) {
         Box(contentAlignment = Alignment.Center) {
             Icon(
@@ -416,7 +441,6 @@ private fun RowScope.NumericSpaceKeycap(onSpace: () -> Unit) {
 
 @Composable
 private fun RowScope.NumericRepeatingBackspace(onBackspace: () -> Unit) {
-    val scope = rememberCoroutineScope()
     var pressed by remember { mutableStateOf(false) }
 
     Surface(
@@ -424,24 +448,10 @@ private fun RowScope.NumericRepeatingBackspace(onBackspace: () -> Unit) {
             .weight(1f)
             .height(48.dp)
             .testTag("num_key_backspace")
-            .pointerInput(Unit) {
-                detectTapGestures(
-                    onPress = {
-                        pressed = true
-                        onBackspace()
-                        val repeatJob = scope.launch {
-                            delay(360L)
-                            while (true) {
-                                onBackspace()
-                                delay(65L)
-                            }
-                        }
-                        tryAwaitRelease()
-                        repeatJob.cancel()
-                        pressed = false
-                    }
-                )
-            },
+            .continuousBackspaceGesture(
+                onPressedChange = { pressed = it },
+                onRepeatTick = onBackspace
+            ),
         shape = RoundedCornerShape(12.dp),
         color = if (pressed) {
             MaterialTheme.colorScheme.surfaceContainerHighest
@@ -465,21 +475,23 @@ private fun RowScope.NumericEnterKeycap(
     label: String?,
     onEnter: () -> Unit
 ) {
+    val effectiveLabel = label?.takeUnless { it.equals("Done", ignoreCase = true) }
+    val latestOnEnter by rememberUpdatedState(onEnter)
     Surface(
         modifier = Modifier
             .weight(1f)
             .height(48.dp)
             .testTag("num_key_enter")
             .pointerInput(Unit) {
-                detectTapGestures(onTap = { onEnter() })
+                detectTapGestures(onTap = { latestOnEnter() })
             },
         shape = RoundedCornerShape(24.dp),
         color = MaterialTheme.colorScheme.primary
     ) {
         Box(contentAlignment = Alignment.Center) {
-            if (!label.isNullOrBlank()) {
+            if (!effectiveLabel.isNullOrBlank()) {
                 Text(
-                    text = label,
+                    text = effectiveLabel,
                     style = MaterialTheme.typography.labelLarge,
                     color = MaterialTheme.colorScheme.onPrimary
                 )

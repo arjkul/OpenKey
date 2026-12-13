@@ -214,4 +214,67 @@ class ExampleUnitTest {
     assertEquals(com.example.data.model.KeyboardPanelMode.NUMERIC, phoneInput.panelMode)
     assertEquals(com.example.ime.NumericKeypadVariant.PHONE, phoneInput.numericVariant)
   }
+
+  private fun synthesizeSwipeTrace(
+    word: String,
+    stepsPerSegment: Int = 8,
+    jitterX: Float = 0f,
+    jitterY: Float = 0f
+  ): List<com.example.ime.SwipePoint> {
+    val centers = com.example.ime.SwipeTypingDecoder.defaultQwertyCenters
+    val keyPts = word.lowercase().map { centers.getValue(it) }
+    val trace = ArrayList<com.example.ime.SwipePoint>()
+    for (i in 0 until keyPts.size - 1) {
+      val a = keyPts[i]
+      val b = keyPts[i + 1]
+      for (s in 0 until stepsPerSegment) {
+        val t = s.toFloat() / stepsPerSegment.toFloat()
+        val dx = if (s % 2 == 0) jitterX else -jitterX
+        val dy = if (s % 2 == 0) jitterY else -jitterY
+        trace.add(
+          com.example.ime.SwipePoint(
+            x = a.x + (b.x - a.x) * t + dx,
+            y = a.y + (b.y - a.y) * t + dy
+          )
+        )
+      }
+    }
+    trace.add(keyPts.last())
+    return trace
+  }
+
+  @Test
+  fun swipeTypingDecoderMatchesCommonWordsAndNoisyTraces() {
+    val testWords = listOf("hello", "world", "the", "message", "keyboard", "thanks", "android", "quick")
+    for (target in testWords) {
+      val trace = synthesizeSwipeTrace(target, jitterX = 0.08f, jitterY = 0.06f)
+      val decoded = com.example.ime.SwipeTypingDecoder.decode(trace, maxCandidates = 3)
+      assertTrue("Expected '$target' in top swipe candidates, got $decoded", decoded.isNotEmpty())
+      assertEquals("Top swipe match mismatch for '$target' (got $decoded)", target, decoded.first())
+    }
+  }
+
+  @Test
+  fun swipeTypingDecoderSupportsCustomDictionaryWordsAndShiftCasing() {
+    val trace = synthesizeSwipeTrace("handykey")
+    val decoded = com.example.ime.SwipeTypingDecoder.decode(
+      rawPoints = trace,
+      extraWords = listOf("handykey"),
+      maxCandidates = 3
+    )
+    assertEquals("handykey", decoded.firstOrNull())
+
+    assertEquals(
+      "Hello",
+      com.example.ime.SwipeTypingDecoder.applyShiftCasing("hello", com.example.ime.ShiftMode.SINGLE)
+    )
+    assertEquals(
+      "HELLO",
+      com.example.ime.SwipeTypingDecoder.applyShiftCasing("hello", com.example.ime.ShiftMode.CAPS_LOCK)
+    )
+    assertEquals(
+      "hello",
+      com.example.ime.SwipeTypingDecoder.applyShiftCasing("hello", com.example.ime.ShiftMode.OFF)
+    )
+  }
 }

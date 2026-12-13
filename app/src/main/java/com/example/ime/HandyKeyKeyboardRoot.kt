@@ -60,8 +60,10 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -104,15 +106,19 @@ fun HandyKeyKeyboardRoot(
     onCycleModel: () -> Unit,
     onToggleTriggerMode: () -> Unit,
     onCommitChar: (String) -> Unit,
+    onCommitSwipedWord: (String) -> Unit = { word -> onCommitChar("$word ") },
+    onReplaceLastWord: (Int, String) -> Unit = { _, _ -> },
     onBackspace: () -> Unit,
     onEnter: () -> Unit,
     onUndoDictation: () -> Unit,
     onApplyPolish: (TextPolishTransform) -> Unit,
     onPasteHistoryEntry: (TranscriptionEntryEntity) -> Unit,
     onNextIme: () -> Unit,
+    onShowImePicker: () -> Unit = onNextIme,
     onOpenSettings: () -> Unit,
     onDismissBanner: () -> Unit,
     onHapticTick: () -> Unit,
+    customDictionaryWords: List<String> = emptyList(),
     numericVariant: NumericKeypadVariant = NumericKeypadVariant.STANDARD,
     detectedContextBadge: String? = null,
     modifier: Modifier = Modifier
@@ -225,6 +231,10 @@ fun HandyKeyKeyboardRoot(
                         onEnter = {
                             onHapticTick()
                             onEnter()
+                        },
+                        onShowImePicker = {
+                            onHapticTick()
+                            onShowImePicker()
                         }
                     )
 
@@ -233,10 +243,14 @@ fun HandyKeyKeyboardRoot(
                         activeModelBadge = activeModel.shortBadge,
                         enterActionLabel = enterActionLabel,
                         onCommitChar = onCommitChar,
+                        onCommitSwipedWord = onCommitSwipedWord,
+                        onReplaceLastWord = onReplaceLastWord,
                         onBackspace = onBackspace,
                         onEnter = onEnter,
                         onToggleSymbols = { onPanelModeChange(KeyboardPanelMode.SYMBOLS) },
-                        onHapticTick = onHapticTick
+                        onShowImePicker = onShowImePicker,
+                        onHapticTick = onHapticTick,
+                        customDictionaryWords = customDictionaryWords
                     )
 
                     KeyboardPanelMode.SYMBOLS -> TactileQwertyKeypad(
@@ -244,10 +258,14 @@ fun HandyKeyKeyboardRoot(
                         activeModelBadge = activeModel.shortBadge,
                         enterActionLabel = enterActionLabel,
                         onCommitChar = onCommitChar,
+                        onCommitSwipedWord = onCommitSwipedWord,
+                        onReplaceLastWord = onReplaceLastWord,
                         onBackspace = onBackspace,
                         onEnter = onEnter,
                         onToggleSymbols = { onPanelModeChange(KeyboardPanelMode.QWERTY) },
-                        onHapticTick = onHapticTick
+                        onShowImePicker = onShowImePicker,
+                        onHapticTick = onHapticTick,
+                        customDictionaryWords = customDictionaryWords
                     )
 
                     KeyboardPanelMode.NUMERIC -> TactileNumericKeypad(
@@ -257,6 +275,7 @@ fun HandyKeyKeyboardRoot(
                         onBackspace = onBackspace,
                         onEnter = onEnter,
                         onSwitchToQwerty = { onPanelModeChange(KeyboardPanelMode.QWERTY) },
+                        onShowImePicker = onShowImePicker,
                         onHapticTick = onHapticTick
                     )
 
@@ -700,7 +719,8 @@ private fun VoiceDeckPanel(
     onToggleTriggerMode: () -> Unit,
     onCommitChar: (String) -> Unit,
     onBackspace: () -> Unit,
-    onEnter: () -> Unit
+    onEnter: () -> Unit,
+    onShowImePicker: () -> Unit
 ) {
     val isListening = dictationState.isRecording
     val animatedAmp by animateFloatAsState(
@@ -833,12 +853,33 @@ private fun VoiceDeckPanel(
                     testTag = "voice_punct_key",
                     onClick = { onCommitChar(". ") }
                 )
-                VoiceSideIconKey(
-                    icon = Icons.Filled.SpaceBar,
-                    contentDescription = stringResource(R.string.cd_space),
-                    testTag = "voice_space_key",
-                    onClick = { onCommitChar(" ") }
-                )
+                var voiceSpacePressed by remember { mutableStateOf(false) }
+                Surface(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(44.dp)
+                        .testTag("voice_space_key")
+                        .spacebarLongPressImeGesture(
+                            onPressedChange = { voiceSpacePressed = it },
+                            onSpaceTap = { onCommitChar(" ") },
+                            onLongPressOpenImePicker = onShowImePicker
+                        ),
+                    shape = RoundedCornerShape(14.dp),
+                    color = if (voiceSpacePressed) {
+                        MaterialTheme.colorScheme.surfaceContainerHighest
+                    } else {
+                        MaterialTheme.colorScheme.secondaryContainer
+                    }
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            imageVector = Icons.Filled.SpaceBar,
+                            contentDescription = stringResource(R.string.cd_space),
+                            tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
+                }
             }
 
             // Hero Coral Microphone Pad
@@ -956,17 +997,40 @@ private fun VoiceDeckPanel(
                 }
             }
 
-            // Right Side Quick Keys: Backspace + Enter
+            // Right Side Quick Keys: Continuous Backspace + Enter
             Column(
                 verticalArrangement = Arrangement.spacedBy(8.dp),
                 modifier = Modifier.width(66.dp)
             ) {
-                VoiceSideIconKey(
-                    icon = Icons.AutoMirrored.Filled.Backspace,
-                    contentDescription = stringResource(R.string.cd_backspace),
-                    testTag = "voice_backspace_key",
-                    onClick = onBackspace
-                )
+                var voiceBackspacePressed by remember { mutableStateOf(false) }
+                Surface(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(44.dp)
+                        .testTag("voice_backspace_key")
+                        .continuousBackspaceGesture(
+                            onPressedChange = { voiceBackspacePressed = it },
+                            onRepeatTick = onBackspace
+                        ),
+                    shape = RoundedCornerShape(14.dp),
+                    color = if (voiceBackspacePressed) {
+                        MaterialTheme.colorScheme.surfaceContainerHighest
+                    } else {
+                        MaterialTheme.colorScheme.secondaryContainer
+                    }
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.Backspace,
+                            contentDescription = stringResource(R.string.cd_backspace),
+                            tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
+                }
+                val effectiveVoiceEnterLabel = enterActionLabel?.takeUnless {
+                    it.equals("Done", ignoreCase = true)
+                }
                 Surface(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -978,9 +1042,9 @@ private fun VoiceDeckPanel(
                     color = MaterialTheme.colorScheme.primary
                 ) {
                     Box(contentAlignment = Alignment.Center) {
-                        if (enterActionLabel != null) {
+                        if (effectiveVoiceEnterLabel != null) {
                             Text(
-                                text = enterActionLabel,
+                                text = effectiveVoiceEnterLabel,
                                 style = MaterialTheme.typography.labelLarge,
                                 color = MaterialTheme.colorScheme.onPrimary
                             )

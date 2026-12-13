@@ -118,6 +118,8 @@ fun StudioScreen(
     onCycleModel: () -> Unit,
     onToggleTriggerMode: () -> Unit,
     onCommitChar: (String) -> Unit,
+    onCommitSwipedWord: (String) -> Unit = { word -> onCommitChar("$word ") },
+    onReplaceLastWord: (Int, String) -> Unit = { _, _ -> },
     onBackspace: () -> Unit,
     onEnter: () -> Unit,
     onUndoDictation: () -> Unit,
@@ -125,6 +127,7 @@ fun StudioScreen(
     onPasteHistory: (TranscriptionEntryEntity) -> Unit,
     onDismissBanner: () -> Unit,
     onHapticTick: () -> Unit,
+    customDictionaryWords: List<String> = emptyList(),
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -452,15 +455,19 @@ fun StudioScreen(
                             onCycleModel = onCycleModel,
                             onToggleTriggerMode = onToggleTriggerMode,
                             onCommitChar = onCommitChar,
+                            onCommitSwipedWord = onCommitSwipedWord,
+                            onReplaceLastWord = onReplaceLastWord,
                             onBackspace = onBackspace,
                             onEnter = onEnter,
                             onUndoDictation = onUndoDictation,
                             onApplyPolish = onApplyPolish,
                             onPasteHistoryEntry = onPasteHistory,
                             onNextIme = onOpenImePicker,
+                            onShowImePicker = onOpenImePicker,
                             onOpenSettings = onNavigateToSettings,
                             onDismissBanner = onDismissBanner,
                             onHapticTick = onHapticTick,
+                            customDictionaryWords = customDictionaryWords,
                             modifier = Modifier
                                 .clip(RoundedCornerShape(bottomStart = 20.dp, bottomEnd = 20.dp))
                         )
