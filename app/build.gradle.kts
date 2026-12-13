@@ -4,7 +4,7 @@ plugins {
   alias(libs.plugins.android.application)
   alias(libs.plugins.kotlin.compose)
   alias(libs.plugins.google.devtools.ksp)
-  alias(libs.plugins.secrets)
+  // alias(libs.plugins.secrets)
   alias(libs.plugins.google.services)
 }
 
@@ -16,8 +16,8 @@ android {
     applicationId = "com.aistudio.handykey.vxqrmn"
     minSdk = 26
     targetSdk = 36
-    versionCode = 1
-    versionName = "1.0"
+    versionCode = 4
+    versionName = "4.0"
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
   }
@@ -70,15 +70,11 @@ android {
   }
 }
 
-// HandyKey is 100% on-device and requires no cloud API keys.
-// Ignore all .env keys so personal secrets are never compiled into BuildConfig or shared APKs.
-secrets {
-  propertiesFileName = ".env"
-  defaultPropertiesFileName = ".env.example"
-  ignoreList.add("GEMINI_API_KEY")
-  ignoreList.add("FIREBASE_APPCHECK_DEBUG_TOKEN")
-  ignoreList.add(".*")
-}
+// HandyKey is 100% on-device and requires no cloud API keys or build-time secrets.
+// secrets {
+//   propertiesFileName = ".env"
+//   defaultPropertiesFileName = ".env.example"
+// }
 
 googleServices { missingGoogleServicesStrategy = MissingGoogleServicesStrategy.WARN }
 
