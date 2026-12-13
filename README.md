@@ -33,6 +33,18 @@ OpenKey brings that idea to Android as a real system keyboard (an IME):
 - **Runs on the device.** Recognition and cleanup happen on your phone. The network is used only to download models.
 - **The keyboard opens in the right mode.** A small decision model picks voice, QWERTY or a number pad based on the field you tapped.
 
+## Design decisions
+
+**No accuracy line drawn for the user.** Whisper Tiny is about 100 MB. Cohere Transcribe is about 2.7 GB and far more accurate. Both ship in the app, along with Parakeet, Moonshine, SenseVoice, and Vosk, and any Sherpa-ONNX model can be imported from Hugging Face. How you use the keyboard decides which model you download. Honest note: Sherpa-ONNX was a lazy call. It was the first thing the AI suggested, and I went with it.
+
+**The keyboard opens in the right mode.** A small decision model reads the field type Android reports and picks the surface: voice in a message box, QWERTY in an address bar or search field, number pad for phone and PIN fields. Simplicity drove this, not privacy theory. When it guesses wrong, the button at the top left switches surfaces.
+
+**Google AI Core stays.** Everything else is local and your choice. AI Core is Google's and fixed, and its proofreading and tone features will not work on non-Pixel phones. They stay because Polish gets used on real email every day. Feedback will decide which features become optional on which phones.
+
+**Built fast, on purpose.** OpenKey was a real test of Gemini Neon. It almost one-shotted the app: a couple of hours from start to a working keyboard in daily use. The Android simulator cannot use the desktop microphone, so model testing ran through WAV file playback in the simulator. Expect rough edges. Bug reports and pull requests are welcome.
+
+Note: the app installs as HandyKey today. The rename to OpenKey is coming.
+
 ## Features
 
 - 🎙️ **Voice-first keyboard.** Use tap-to-toggle, or hold-to-talk with a hands-free lock. Words can stream into the field as you speak.
