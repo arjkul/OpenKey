@@ -4,6 +4,9 @@ on:
     branches: [ main ]
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -13,8 +16,36 @@ jobs:
         with:
           distribution: temurin
           java-version: 17
-      - run: chmod +x gradlew && ./gradlew assembleDebug
+          cache: gradle
+      - name: Prepare debug keystore
+        run: |
+          if [ ! -f debug.keystore ]; then
+            if [ -f debug.keystore.base64 ]; then
+              base64 -d debug.keystore.base64 > debug.keystore
+            else
+              keytool -genkeypair -v -keystore debug.keystore \
+                -storepass android -alias androiddebugkey -keypass android \
+                -keyalg RSA -keysize 2048 -validity 10000 \
+                -dname "CN=Android Debug,O=Android,C=US"
+            fi
+          fi
+      - name: Build Debug APK
+        run: chmod +x gradlew && ./gradlew assembleDebug
       - uses: actions/upload-artifact@v4
         with:
           name: HandyKey-debug-apk
-          path: app/build/outputs/apk/debug/app-debug.apk
+          path: HandyKey-debug.apk
+      - name: Publish latest APK release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if gh release view latest >/dev/null 2>&1; then
+            gh release upload latest HandyKey-debug.apk --clobber
+            gh release edit latest --latest
+          else
+            gh release create latest HandyKey-debug.apk \
+              --target "$GITHUB_SHA" \
+              --title "OpenKey / HandyKey (Latest Build)" \
+              --notes "Automated debug APK build from \`main\`. Download \`HandyKey-debug.apk\` below and install on Android 8.0+." \
+              --latest
+          fi

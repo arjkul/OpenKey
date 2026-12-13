@@ -6,6 +6,16 @@
 </p>
 
 <p align="center">
+  <a href="https://github.com/arjkul/OpenKey/releases/latest/download/HandyKey-debug.apk">
+    <img src="https://img.shields.io/badge/Download-HandyKey%20APK-3DDC84?style=for-the-badge&logo=android&logoColor=white" alt="Download HandyKey APK">
+  </a>
+  &nbsp;
+  <a href="https://github.com/arjkul/OpenKey/releases">
+    <img src="https://img.shields.io/badge/GitHub-Releases-181717?style=for-the-badge&logo=github&logoColor=white" alt="GitHub Releases">
+  </a>
+</p>
+
+<p align="center">
   <img src="docs/openkey-demo.gif" width="300" alt="OpenKey demo: choosing a local speech model, the mic opening automatically in a message box, on-device transcription with Cohere Transcribe, and the Smart Auto keyboard setting">
 </p>
 
@@ -63,7 +73,7 @@ The logic lives in [`KeyboardContextDecisionModel.kt`](app/src/main/java/com/exa
 
 ## Install
 
-1. **Get the APK.** Download it from [Releases](https://github.com/arjkul/OpenKey/releases), or build it yourself (see below).
+1. **Get the APK.** [**Download HandyKey-debug.apk (latest)**](https://github.com/arjkul/OpenKey/releases/latest/download/HandyKey-debug.apk) — or download the prebuilt [`HandyKey-debug.apk`](https://github.com/arjkul/OpenKey/raw/main/HandyKey-debug.apk) directly from this repo, browse [all Releases](https://github.com/arjkul/OpenKey/releases), or build it yourself below.
 2. **Open the app.** The *Keyboard Readiness* card walks you through three steps:
    - grant microphone access
    - enable **HandyKey Voice Keyboard** in system keyboard settings
@@ -88,7 +98,7 @@ keytool -genkeypair -v -keystore debug.keystore -storepass android \
   -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
 
 ./gradlew assembleDebug
-adb install -r app/build/outputs/apk/debug/app-debug.apk
+adb install -r HandyKey-debug.apk
 ```
 
 The build needs no API keys or secrets. The first build downloads the sherpa-onnx Android library from Hugging Face. Release builds read `KEYSTORE_PATH`, `STORE_PASSWORD` and `KEY_PASSWORD` from the environment.
