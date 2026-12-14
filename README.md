@@ -90,12 +90,13 @@ The logic lives in [`KeyboardContextDecisionModel.kt`](app/src/main/java/com/exa
 ## Install
 
 1. **Get the APK.** [**Download HandyKey-debug.apk (latest)**](https://github.com/arjkul/OpenKey/releases/latest/download/HandyKey-debug.apk) — or download the prebuilt [`HandyKey-debug.apk`](https://github.com/arjkul/OpenKey/raw/main/HandyKey-debug.apk) directly from this repo, browse [all Releases](https://github.com/arjkul/OpenKey/releases), or build it yourself below.
+   - *Updating from an older test build (e.g. via Obtainium)?* If Android shows **Signing certificate mismatch** or `failureConflict`, uninstall HandyKey once and reinstall this APK. Releases now use a single persistent signing key, so every update after that installs in place without uninstalling.
 2. **Open the app.** The *Keyboard Readiness* card walks you through three steps:
    - grant microphone access
    - enable **HandyKey Voice Keyboard** in system keyboard settings
    - switch your active keyboard to it
-3. **Choose a model.** Go to **Models** and download one. *Whisper Tiny EN* is a quick first test; *Cohere Transcribe* and *Parakeet* are more accurate but much larger.
-4. **Try it out.** Tap any message box and talk.
+3. **Choose a model.** Go to **Models** and download one. *Whisper Tiny EN* is a quick first test; *Dolphin Base CTC* and *Whisper Multilingual* add Hindi & Indic languages; *Cohere Transcribe* and *Parakeet* are more accurate but much larger.
+4. **Try it out.** Tap any message box and talk using the floating mic pill.
 
 **Requirements:** Android 8.0+ (API 26). The Google AI Core features need a phone that supports Gemini Nano; everything else runs on any phone with enough storage and RAM for the model you choose.
 
@@ -107,11 +108,8 @@ You'll need Android Studio (recent enough for AGP 9) and JDK 17+.
 git clone https://github.com/arjkul/OpenKey.git
 cd OpenKey
 
-# The debug build is signed with ./debug.keystore, which isn't committed.
-# Create one once (or copy ~/.android/debug.keystore here):
-keytool -genkeypair -v -keystore debug.keystore -storepass android \
-  -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 \
-  -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
+# Decode the shared debug keystore so local builds match GitHub Release updates:
+base64 -d debug.keystore.base64 > debug.keystore
 
 ./gradlew assembleDebug
 adb install -r HandyKey-debug.apk
