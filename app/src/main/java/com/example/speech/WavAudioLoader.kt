@@ -289,6 +289,6 @@ class SampleSpeechAudioProvider(private val context: Context) {
         private const val SAMPLE_HUMAN_WAV_URL =
             "https://huggingface.co/csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8/resolve/main/test_wavs/en.wav"
         const val DEFAULT_TTS_PHRASE =
-            "Hello HandyKey, testing local offline speech transcription directly on this phone."
+            "Hello OpenKey, testing local offline speech transcription directly on this phone."
     }
 }

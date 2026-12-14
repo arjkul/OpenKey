@@ -209,7 +209,7 @@ fun StudioScreen(
                                 onClick = {
                                     if (scratchpadText.isNotBlank()) {
                                         val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                                        cm.setPrimaryClip(ClipData.newPlainText("HandyKey", scratchpadText))
+                                        cm.setPrimaryClip(ClipData.newPlainText("OpenKey", scratchpadText))
                                         Toast.makeText(context, "Copied to clipboard", Toast.LENGTH_SHORT).show()
                                     }
                                 },
@@ -631,7 +631,7 @@ private fun StudioHeroCard(
 
                 Column {
                     Text(
-                        text = "HandyKey Studio",
+                        text = "OpenKey Studio",
                         style = MaterialTheme.typography.headlineMedium,
                         color = MaterialTheme.colorScheme.onPrimaryContainer
                     )

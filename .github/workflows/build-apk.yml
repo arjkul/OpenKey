@@ -1,4 +1,4 @@
-name: Build HandyKey APK
+name: Build OpenKey APK
 on:
   push:
     branches: [ main ]
@@ -39,26 +39,26 @@ jobs:
         run: chmod +x gradlew && ./gradlew assembleDebug
       - uses: actions/upload-artifact@v4
         with:
-          name: HandyKey-debug-apk
-          path: HandyKey-debug.apk
+          name: OpenKey-debug-apk
+          path: OpenKey-debug.apk
       - name: Publish latest APK release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           RELEASE_NOTES=$(cat <<EOF
-          Automated debug APK build from \`main\`. Download \`HandyKey-debug.apk\` below and install on Android 8.0+.
+          Automated debug APK build from \`main\`. Download \`OpenKey-debug.apk\` below and install on Android 8.0+.
 
           - **Signing certificate (SHA-256):** \`${CERT_SHA256}\`
-          - **Upgrading from an older test build?** If you see *Signing certificate mismatch* or \`failureConflict\`, uninstall HandyKey once and install this APK—all future updates will install in place seamlessly.
+          - **Upgrading from an older test build?** If you see *Signing certificate mismatch* or \`failureConflict\`, uninstall the old build once and install this APK—all future updates will install in place seamlessly.
           EOF
           )
           if gh release view latest >/dev/null 2>&1; then
-            gh release upload latest HandyKey-debug.apk --clobber
-            gh release edit latest --notes "$RELEASE_NOTES" --latest
+            gh release upload latest OpenKey-debug.apk --clobber
+            gh release edit latest --title "OpenKey (Latest Build)" --notes "$RELEASE_NOTES" --latest
           else
-            gh release create latest HandyKey-debug.apk \
+            gh release create latest OpenKey-debug.apk \
               --target "$GITHUB_SHA" \
-              --title "OpenKey / HandyKey (Latest Build)" \
+              --title "OpenKey (Latest Build)" \
               --notes "$RELEASE_NOTES" \
               --latest
           fi

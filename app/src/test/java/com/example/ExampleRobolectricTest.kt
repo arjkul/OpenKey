@@ -19,17 +19,17 @@ class ExampleRobolectricTest {
     fun `read app name from context`() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val appName = context.getString(R.string.app_name)
-        assertEquals("HandyKey", appName)
+        assertEquals("OpenKey", appName)
     }
 
     @Test
     fun `local polish removes filler words stutters and applies dictionary rules`() {
-        val raw = "um hello hello handy key uh please send my email"
+        val raw = "um hello hello open key uh please send my email"
         val cleaned = LocalTranscriptPolishPipeline.cleanSpeechDisfluencies(raw)
         val rules = listOf(
             DictionaryRuleEntity(
-                spokenTrigger = "handy key",
-                replacementText = "HandyKey",
+                spokenTrigger = "open key",
+                replacementText = "OpenKey",
                 ruleType = DictionaryRuleType.WORD_CORRECTION.name
             ),
             DictionaryRuleEntity(
@@ -40,6 +40,6 @@ class ExampleRobolectricTest {
         )
         val replaced = LocalTranscriptPolishPipeline.applyDictionaryRules(cleaned, rules)
         val normalized = LocalTranscriptPolishPipeline.normalizeCasingAndPunctuation(replaced)
-        assertEquals("Hello HandyKey please send alex@example.com", normalized)
+        assertEquals("Hello OpenKey please send alex@example.com", normalized)
     }
 }

@@ -79,7 +79,7 @@ class DictationSessionController(
             _uiState.update {
                 it.copy(
                     status = DictationStatus.ERROR,
-                    errorMessage = "Microphone permission required. Allow Mic in HandyKey Studio."
+                    errorMessage = "Microphone permission required. Allow Mic in OpenKey Studio."
                 )
             }
             return

@@ -34,6 +34,6 @@ dependencyResolutionManagement {
   }
 }
 
-rootProject.name = "HandyKey"
+rootProject.name = "OpenKey"
 
 include(":app")

@@ -230,7 +230,7 @@ fun VaultScreen(
                             entry = entry,
                             onCopy = {
                                 val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                                cm.setPrimaryClip(ClipData.newPlainText("HandyKey", entry.finalText))
+                                cm.setPrimaryClip(ClipData.newPlainText("OpenKey", entry.finalText))
                                 Toast.makeText(context, "Copied transcription", Toast.LENGTH_SHORT).show()
                             },
                             onTogglePin = { onTogglePin(entry) },
@@ -292,11 +292,11 @@ fun VaultScreen(
                                 horizontalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
                                 StarterRuleChip(
-                                    label = "+ \"handy key\" → HandyKey",
+                                    label = "+ \"open key\" → OpenKey",
                                     onClick = {
                                         onAddDictionaryRule(
-                                            "handy key",
-                                            "HandyKey",
+                                            "open key",
+                                            "OpenKey",
                                             DictionaryRuleType.WORD_CORRECTION
                                         )
                                     }

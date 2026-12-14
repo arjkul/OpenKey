@@ -338,7 +338,7 @@ fun SettingsScreen(
                             )
                         }
                         Text(
-                            text = "Inspired by cjpais/Handy, HandyKey runs speech recognition and text cleanup completely on your phone using Android AI Core (ML Kit GenAI) and downloadable offline Hugging Face (Sherpa-ONNX) and Vosk models. Smart context routing inspects only Android's standard EditorInfo field metadata—with zero cloud sync and zero Accessibility Service overlays.",
+                            text = "Inspired by cjpais/Handy, OpenKey runs speech recognition and text cleanup completely on your phone using Android AI Core (ML Kit GenAI) and downloadable offline Hugging Face (Sherpa-ONNX) and Vosk models. Smart context routing inspects only Android's standard EditorInfo field metadata—with zero cloud sync and zero Accessibility Service overlays.",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -353,7 +353,7 @@ fun SettingsScreen(
                                 modifier = Modifier.size(15.dp)
                             )
                             Text(
-                                text = "HandyKey · Open-Source Android IME",
+                                text = "OpenKey · Open-Source Android IME",
                                 style = MaterialTheme.typography.labelMedium,
                                 color = MaterialTheme.colorScheme.primary
                             )

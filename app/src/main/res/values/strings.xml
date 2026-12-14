@@ -1,8 +1,8 @@
 <resources>
-    <string name="app_name">HandyKey</string>
-    <string name="ime_service_label">HandyKey Voice Keyboard</string>
-    <string name="ime_subtype_voice_en">HandyKey Voice (English)</string>
-    <string name="ime_subtype_keyboard_en">HandyKey QWERTY (English)</string>
+    <string name="app_name">OpenKey</string>
+    <string name="ime_service_label">OpenKey Voice Keyboard</string>
+    <string name="ime_subtype_voice_en">OpenKey Voice (English)</string>
+    <string name="ime_subtype_keyboard_en">OpenKey QWERTY (English)</string>
 
     <string name="nav_studio">Studio</string>
     <string name="nav_models">Models</string>
@@ -13,8 +13,8 @@
     <string name="studio_subtitle">On-device dictation via Google AI Core and downloadable offline models.</string>
     <string name="setup_card_title">Keyboard Readiness</string>
     <string name="setup_step_mic">Grant microphone access</string>
-    <string name="setup_step_enable">Enable HandyKey in system settings</string>
-    <string name="setup_step_select">Switch active keyboard to HandyKey</string>
+    <string name="setup_step_enable">Enable OpenKey in system settings</string>
+    <string name="setup_step_select">Switch active keyboard to OpenKey</string>
     <string name="action_grant_mic">Allow Mic</string>
     <string name="action_open_ime_settings">Enable Keyboard</string>
     <string name="action_switch_ime">Select Keyboard</string>
@@ -48,7 +48,7 @@
     <string name="history_empty_title">No transcriptions yet</string>
     <string name="history_empty_body">Dictated text stays 100% on your phone and appears here for quick re-paste or AI Core polish.</string>
     <string name="dictionary_empty_title">Personal Dictionary &amp; Snippets</string>
-    <string name="dictionary_empty_body">Teach HandyKey custom names, technical jargon, or spoken shortcuts like \"my email\".</string>
+    <string name="dictionary_empty_body">Teach OpenKey custom names, technical jargon, or spoken shortcuts like \"my email\".</string>
     <string name="action_add_rule">Add Rule</string>
 
     <string name="kb_tap_to_speak">Tap to speak</string>
@@ -57,7 +57,7 @@
     <string name="kb_locked_listening">Locked · Tap to finish</string>
     <string name="kb_processing">Transcribing…</string>
     <string name="kb_polishing">Polishing via AI Core…</string>
-    <string name="kb_mic_permission_needed">Microphone access needed — open HandyKey Studio to allow</string>
+    <string name="kb_mic_permission_needed">Microphone access needed — open OpenKey Studio to allow</string>
     <string name="kb_model_missing">Selected local model is not downloaded yet</string>
     <string name="kb_undo_dictation">Undo</string>
     <string name="kb_proofread">Proofread</string>
@@ -74,7 +74,7 @@
     <string name="cd_open_history">Open recent transcriptions</string>
     <string name="cd_open_polish">Open AI Core polish tools</string>
     <string name="cd_next_keyboard">Switch to next keyboard</string>
-    <string name="cd_open_settings">Open HandyKey settings</string>
+    <string name="cd_open_settings">Open OpenKey settings</string>
     <string name="cd_backspace">Backspace</string>
     <string name="cd_shift">Shift</string>
     <string name="cd_enter">Enter</string>

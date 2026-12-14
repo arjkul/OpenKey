@@ -256,13 +256,13 @@ class ExampleUnitTest {
 
   @Test
   fun swipeTypingDecoderSupportsCustomDictionaryWordsAndShiftCasing() {
-    val trace = synthesizeSwipeTrace("handykey")
+    val trace = synthesizeSwipeTrace("openkey")
     val decoded = com.example.ime.SwipeTypingDecoder.decode(
       rawPoints = trace,
-      extraWords = listOf("handykey"),
+      extraWords = listOf("openkey"),
       maxCandidates = 3
     )
-    assertEquals("handykey", decoded.firstOrNull())
+    assertEquals("openkey", decoded.firstOrNull())
 
     assertEquals(
       "Hello",

@@ -70,7 +70,7 @@ android {
   }
 }
 
-// HandyKey is 100% on-device and requires no cloud API keys or build-time secrets.
+// OpenKey is 100% on-device and requires no cloud API keys or build-time secrets.
 // secrets {
 //   propertiesFileName = ".env"
 //   defaultPropertiesFileName = ".env.example"
@@ -152,12 +152,14 @@ dependencies {
 
 val copyDebugApkToRoot = tasks.register("copyDebugApkToRoot") {
   val sourceApk = layout.buildDirectory.file("outputs/apk/debug/app-debug.apk")
-  val targetApk = rootProject.layout.projectDirectory.file("HandyKey-debug.apk")
+  val targetApk = rootProject.layout.projectDirectory.file("OpenKey-debug.apk")
+  val legacyApk = rootProject.layout.projectDirectory.file("HandyKey-debug.apk")
   inputs.file(sourceApk)
   outputs.file(targetApk)
   mustRunAfter("assembleDebug", "packageDebug", "createDebugApkListingFileRedirect")
   doLast {
     sourceApk.get().asFile.copyTo(targetApk.asFile, overwrite = true)
+    legacyApk.asFile.delete()
   }
 }
 

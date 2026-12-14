@@ -6,8 +6,8 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/arjkul/OpenKey/releases/latest/download/HandyKey-debug.apk">
-    <img src="https://img.shields.io/badge/Download-HandyKey%20APK-3DDC84?style=for-the-badge&logo=android&logoColor=white" alt="Download HandyKey APK">
+  <a href="https://github.com/arjkul/OpenKey/releases/latest/download/OpenKey-debug.apk">
+    <img src="https://img.shields.io/badge/Download-OpenKey%20APK-3DDC84?style=for-the-badge&logo=android&logoColor=white" alt="Download OpenKey APK">
   </a>
   &nbsp;
   <a href="https://github.com/arjkul/OpenKey/releases">
@@ -18,8 +18,6 @@
 <p align="center">
   <img src="docs/openkey-demo.gif" width="300" alt="OpenKey demo: choosing a local speech model, the mic opening automatically in a message box, on-device transcription with Cohere Transcribe, and the Smart Auto keyboard setting">
 </p>
-
-> The app currently installs as **HandyKey**: that is its name on the home screen and in your keyboard list.
 
 ---
 
@@ -37,15 +35,13 @@ OpenKey brings that idea to Android as a real system keyboard (an IME):
 
 **No accuracy line drawn for the user.** Whisper Tiny is about 100 MB. Cohere Transcribe is about 2.7 GB and far more accurate. Both ship in the app, along with Parakeet, Moonshine, SenseVoice, and Vosk, and any Sherpa-ONNX model can be imported from Hugging Face. How you use the keyboard decides which model you download. Honest note: Sherpa-ONNX was a lazy call. It was the first thing the AI suggested, and I went with it.
 
-**The keyboard opens in the right mode — and floats like Wispr Flow for voice.** A small decision model reads the field type Android reports and picks the surface: voice in a message box, QWERTY in an address bar or search field, number pad for phone and PIN fields. In voice mode, HandyKey renders as a compact, draggable floating mic pill inside a transparent, touch-through IME window (`onComputeInsets` + `TOUCHABLE_INSETS_REGION`), so the underlying app stays full-screen and interactive without needing Accessibility Services or overlay permissions. Tap to speak and insert directly into the focused text box, drag to reposition, or tap the keyboard icon to expand QWERTY.
+**The keyboard opens in the right mode — and floats like Wispr Flow for voice.** A small decision model reads the field type Android reports and picks the surface: voice in a message box, QWERTY in an address bar or search field, number pad for phone and PIN fields. In voice mode, OpenKey renders as a compact, draggable floating mic pill inside a transparent, touch-through IME window (`onComputeInsets` + `TOUCHABLE_INSETS_REGION`), so the underlying app stays full-screen and interactive without needing Accessibility Services or overlay permissions. Tap to speak and insert directly into the focused text box, drag to reposition, or tap the keyboard icon to expand QWERTY.
 
 **QWERTY still has to feel like a real keyboard.** Even on a voice-first IME, you fall back to typing every day. Swipe-to-type runs locally in plain Kotlin against a built-in English lexicon plus your personal dictionary, with a live trail and tappable word suggestions. The action key shows **Enter** instead of **Done**, holding Backspace keeps deleting continuously until you lift your finger, and long-pressing the spacebar pops open Android's keyboard switcher menu.
 
 **Google AI Core stays.** Everything else is local and your choice. AI Core is Google's and fixed, and its proofreading and tone features will not work on non-Pixel phones. They stay because Polish gets used on real email every day. Feedback will decide which features become optional on which phones.
 
 **Built fast, on purpose.** OpenKey was a real test of Gemini Neon. It almost one-shotted the app: a couple of hours from start to a working keyboard in daily use. The Android simulator cannot use the desktop microphone, so model testing ran through WAV file playback in the simulator. Expect rough edges. Bug reports and pull requests are welcome.
-
-Note: the app installs as HandyKey today. The rename to OpenKey is coming.
 
 ## Features
 
@@ -89,11 +85,11 @@ The logic lives in [`KeyboardContextDecisionModel.kt`](app/src/main/java/com/exa
 
 ## Install
 
-1. **Get the APK.** [**Download HandyKey-debug.apk (latest)**](https://github.com/arjkul/OpenKey/releases/latest/download/HandyKey-debug.apk) — or download the prebuilt [`HandyKey-debug.apk`](https://github.com/arjkul/OpenKey/raw/main/HandyKey-debug.apk) directly from this repo, browse [all Releases](https://github.com/arjkul/OpenKey/releases), or build it yourself below.
-   - *Updating from an older test build (e.g. via Obtainium)?* If Android shows **Signing certificate mismatch** or `failureConflict`, uninstall HandyKey once and reinstall this APK. Releases now use a single persistent signing key, so every update after that installs in place without uninstalling.
+1. **Get the APK.** [**Download OpenKey-debug.apk (latest)**](https://github.com/arjkul/OpenKey/releases/latest/download/OpenKey-debug.apk) — or download the prebuilt [`OpenKey-debug.apk`](https://github.com/arjkul/OpenKey/raw/main/OpenKey-debug.apk) directly from this repo, browse [all Releases](https://github.com/arjkul/OpenKey/releases), or build it yourself below.
+   - *Updating from an older test build (e.g. via Obtainium)?* If Android shows **Signing certificate mismatch** or `failureConflict`, uninstall the old build once and reinstall this APK. Releases now use a single persistent signing key, so every update after that installs in place without uninstalling.
 2. **Open the app.** The *Keyboard Readiness* card walks you through three steps:
    - grant microphone access
-   - enable **HandyKey Voice Keyboard** in system keyboard settings
+   - enable **OpenKey Voice Keyboard** in system keyboard settings
    - switch your active keyboard to it
 3. **Choose a model.** Go to **Models** and download one. *Whisper Tiny EN* is a quick first test; *Dolphin Base CTC* and *Whisper Multilingual* add Hindi & Indic languages; *Cohere Transcribe* and *Parakeet* are more accurate but much larger.
 4. **Try it out.** Tap any message box and talk using the floating mic pill.
@@ -112,7 +108,7 @@ cd OpenKey
 base64 -d debug.keystore.base64 > debug.keystore
 
 ./gradlew assembleDebug
-adb install -r HandyKey-debug.apk
+adb install -r OpenKey-debug.apk
 ```
 
 The build needs no API keys or secrets. The first build downloads the sherpa-onnx Android library from Hugging Face. Release builds read `KEYSTORE_PATH`, `STORE_PASSWORD` and `KEY_PASSWORD` from the environment.

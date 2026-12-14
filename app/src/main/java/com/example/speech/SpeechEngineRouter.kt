@@ -89,7 +89,7 @@ class SpeechEngineRouter(
                 } else {
                     emit(
                         TranscriptionEvent.Error(
-                            "${modelSpec.displayName} is not downloaded yet. Open HandyKey → Models to download it."
+                            "${modelSpec.displayName} is not downloaded yet. Open OpenKey → Models to download it."
                         )
                     )
                 }
@@ -103,7 +103,7 @@ class SpeechEngineRouter(
                 } else {
                     emit(
                         TranscriptionEvent.Error(
-                            "${modelSpec.displayName} is not downloaded yet. Open HandyKey → Models to download it."
+                            "${modelSpec.displayName} is not downloaded yet. Open OpenKey → Models to download it."
                         )
                     )
                 }
