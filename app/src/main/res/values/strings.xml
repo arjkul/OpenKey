@@ -82,4 +82,9 @@
     <string name="cd_delete">Delete</string>
     <string name="cd_pin">Pin item</string>
     <string name="cd_swipe_suggestions">Swipe typing suggestions</string>
+    <string name="cd_floating_mic_drag">Drag floating mic button</string>
+    <string name="cd_floating_tools">Floating quick actions</string>
+    <string name="cd_dock_voice_deck">Switch to docked voice deck</string>
+    <string name="floating_mic_hint">Tap to speak · Drag to move</string>
+    <string name="floating_mic_hold_hint">Hold to speak · Drag to move</string>
 </resources>

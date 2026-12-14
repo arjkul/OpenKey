@@ -277,4 +277,30 @@ class ExampleUnitTest {
       com.example.ime.SwipeTypingDecoder.applyShiftCasing("hello", com.example.ime.ShiftMode.OFF)
     )
   }
+
+  @Test
+  fun multilingualCatalogIncludesHindiAndResolvesLanguageOverrides() {
+    val dolphin = com.example.data.model.SpeechModelCatalog.findById(
+      com.example.data.model.SpeechModelCatalog.MODEL_HF_DOLPHIN_BASE_MULTI
+    )
+    assertEquals(com.example.data.model.SherpaModelArchitecture.DOLPHIN_CTC, dolphin.sherpaArchitecture)
+    assertTrue(!dolphin.isEnglishOnlyModel())
+
+    val whisperMulti = com.example.data.model.SpeechModelCatalog.findById(
+      com.example.data.model.SpeechModelCatalog.MODEL_HF_WHISPER_BASE_MULTI
+    )
+    assertTrue(!whisperMulti.isEnglishOnlyModel())
+    assertEquals("hi", whisperMulti.toLocale("hi").language)
+
+    val whisperEn = com.example.data.model.SpeechModelCatalog.findById(
+      com.example.data.model.SpeechModelCatalog.MODEL_HF_WHISPER_TINY_EN
+    )
+    assertTrue(whisperEn.isEnglishOnlyModel())
+
+    val voskHindi = com.example.data.model.SpeechModelCatalog.findById(
+      com.example.data.model.SpeechModelCatalog.MODEL_VOSK_HI
+    )
+    assertEquals("hi", voskHindi.shortLangCode())
+    assertEquals("HI", com.example.data.model.SpeechLanguageCatalog.findByCode("hi-IN").shortLabel)
+  }
 }

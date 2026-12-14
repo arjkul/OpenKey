@@ -117,7 +117,7 @@ class DictationSessionController(
             var latestPartial = ""
             var finalReceived = false
 
-            router.startListening(modelSpec).collect { event ->
+            router.startListening(modelSpec, prefs.speechLanguageCode).collect { event ->
                 when (event) {
                     is TranscriptionEvent.Preparing -> {
                         _uiState.update {
@@ -243,7 +243,7 @@ class DictationSessionController(
             var latestPartial = ""
             var finalReceived = false
 
-            router.transcribeSavedAudio(modelSpec, pcm16k, sourceLabel).collect { event ->
+            router.transcribeSavedAudio(modelSpec, pcm16k, sourceLabel, prefs.speechLanguageCode).collect { event ->
                 when (event) {
                     is TranscriptionEvent.Preparing -> {
                         _uiState.update {

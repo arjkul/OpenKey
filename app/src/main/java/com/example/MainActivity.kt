@@ -320,6 +320,8 @@ private fun HandyKeyCompanionShell(
                         onPasteHistory = viewModel::pasteHistoryToScratchpad,
                         onDismissBanner = { viewModel.scratchpadDictationController.dismissBanner() },
                         onHapticTick = performHaptic,
+                        onSetFloatingMicWidget = viewModel::setFloatingMicWidgetEnabled,
+                        onSaveFloatingMicPosition = viewModel::setFloatingMicPosition,
                         customDictionaryWords = dictionaryRules
                             .asSequence()
                             .filter { it.isEnabled }
@@ -334,6 +336,7 @@ private fun HandyKeyCompanionShell(
 
                     StudioDestination.MODELS -> ModelsScreen(
                         activeModelId = preferences.activeModelId,
+                        speechLanguageCode = preferences.speechLanguageCode,
                         aiCoreState = aiCoreState,
                         downloadedModels = downloadedModels,
                         customImportedModels = customImportedModels,
@@ -341,6 +344,7 @@ private fun HandyKeyCompanionShell(
                         hfImportState = hfImportState,
                         onRefreshAiCore = viewModel::refreshAiCoreCapabilities,
                         onSelectModel = viewModel::selectActiveModel,
+                        onSelectSpeechLanguage = viewModel::setSpeechLanguageCode,
                         onDownloadAiCoreSpeech = viewModel::downloadAiCoreSpeech,
                         onDownloadAiCoreProofreader = viewModel::downloadAiCoreProofreader,
                         onDownloadAiCoreRewriter = viewModel::downloadAiCoreRewriter,
@@ -373,6 +377,7 @@ private fun HandyKeyCompanionShell(
                         onSetDynamicColor = viewModel::setDynamicColorEnabled,
                         onSetTriggerMode = viewModel::setTriggerMode,
                         onSetDefaultKeyboardView = viewModel::setDefaultKeyboardView,
+                        onSetFloatingMicWidget = viewModel::setFloatingMicWidgetEnabled,
                         onSetRemoveFillerWords = viewModel::setRemoveFillerWords,
                         onSetAutoProofread = viewModel::setAutoProofread,
                         onSetLivePartialComposing = viewModel::setLivePartialComposing,

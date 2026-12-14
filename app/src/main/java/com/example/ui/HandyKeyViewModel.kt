@@ -21,6 +21,7 @@ import com.example.data.model.DefaultKeyboardView
 import com.example.data.model.DictationTriggerMode
 import com.example.data.model.DictionaryRuleType
 import com.example.data.model.KeyboardPanelMode
+import com.example.data.model.SpeechLanguageCatalog
 import com.example.data.model.SpeechModelCatalog
 import com.example.data.model.SpeechModelSpec
 import com.example.data.model.TextPolishTransform
@@ -451,7 +452,10 @@ class HandyKeyViewModel(application: Application) : AndroidViewModel(application
         container.modelDownloadManager.startDownload(spec, autoActivateOnComplete = true)
     }
 
-    fun importCustomHuggingFaceRepo(rawRepoInput: String, languageCode: String = "en-US") {
+    fun importCustomHuggingFaceRepo(
+        rawRepoInput: String,
+        languageCode: String = SpeechLanguageCatalog.AUTO
+    ) {
         if (_hfImportState.value.isResolving) return
         viewModelScope.launch {
             _hfImportState.value = HuggingFaceImportUiState(
@@ -497,6 +501,12 @@ class HandyKeyViewModel(application: Application) : AndroidViewModel(application
     fun selectActiveModel(modelId: String) {
         viewModelScope.launch {
             repository.preferences.setActiveModelId(modelId)
+        }
+    }
+
+    fun setSpeechLanguageCode(code: String) {
+        viewModelScope.launch {
+            repository.preferences.setSpeechLanguageCode(code)
         }
     }
 
@@ -718,6 +728,16 @@ class HandyKeyViewModel(application: Application) : AndroidViewModel(application
         _scratchpadPanelMode.value = decision.panelMode
         _scratchpadNumericVariant.value = decision.numericVariant
         _scratchpadContextBadge.value = decision.category.badgeLabel
+    }
+
+    fun setFloatingMicWidgetEnabled(enabled: Boolean) {
+        viewModelScope.launch { repository.preferences.setFloatingMicWidgetEnabled(enabled) }
+    }
+
+    fun setFloatingMicPosition(offsetXFraction: Float, offsetYDp: Float) {
+        viewModelScope.launch {
+            repository.preferences.setFloatingMicPosition(offsetXFraction, offsetYDp)
+        }
     }
 
     fun setThemeMode(mode: AppThemeMode) {

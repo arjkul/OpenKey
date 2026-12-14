@@ -118,6 +118,7 @@ fun HandyKeyKeyboardRoot(
     onOpenSettings: () -> Unit,
     onDismissBanner: () -> Unit,
     onHapticTick: () -> Unit,
+    onEnableFloatingMic: (() -> Unit)? = null,
     customDictionaryWords: List<String> = emptyList(),
     numericVariant: NumericKeypadVariant = NumericKeypadVariant.STANDARD,
     detectedContextBadge: String? = null,
@@ -235,6 +236,12 @@ fun HandyKeyKeyboardRoot(
                         onShowImePicker = {
                             onHapticTick()
                             onShowImePicker()
+                        },
+                        onEnableFloatingMic = onEnableFloatingMic?.let { cb ->
+                            {
+                                onHapticTick()
+                                cb()
+                            }
                         }
                     )
 
@@ -720,7 +727,8 @@ private fun VoiceDeckPanel(
     onCommitChar: (String) -> Unit,
     onBackspace: () -> Unit,
     onEnter: () -> Unit,
-    onShowImePicker: () -> Unit
+    onShowImePicker: () -> Unit,
+    onEnableFloatingMic: (() -> Unit)? = null
 ) {
     val isListening = dictationState.isRecording
     val animatedAmp by animateFloatAsState(
@@ -753,25 +761,52 @@ private fun VoiceDeckPanel(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
-            Surface(
-                modifier = Modifier
-                    .height(28.dp)
-                    .testTag("kb_trigger_mode_pill")
-                    .clip(RoundedCornerShape(8.dp))
-                    .clickable(onClick = onToggleTriggerMode),
-                shape = RoundedCornerShape(8.dp),
-                color = MaterialTheme.colorScheme.surfaceContainer,
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
-                Box(
-                    modifier = Modifier.padding(horizontal = 9.dp),
-                    contentAlignment = Alignment.Center
+                Surface(
+                    modifier = Modifier
+                        .height(28.dp)
+                        .testTag("kb_trigger_mode_pill")
+                        .clip(RoundedCornerShape(8.dp))
+                        .clickable(onClick = onToggleTriggerMode),
+                    shape = RoundedCornerShape(8.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainer,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
                 ) {
-                    Text(
-                        text = if (triggerMode == DictationTriggerMode.TAP_TO_TOGGLE) "TAP MODE" else "HOLD MODE",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
+                    Box(
+                        modifier = Modifier.padding(horizontal = 9.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = if (triggerMode == DictationTriggerMode.TAP_TO_TOGGLE) "TAP MODE" else "HOLD MODE",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+                if (onEnableFloatingMic != null) {
+                    Surface(
+                        modifier = Modifier
+                            .height(28.dp)
+                            .testTag("kb_enable_floating_pill")
+                            .clip(RoundedCornerShape(8.dp))
+                            .clickable(onClick = onEnableFloatingMic),
+                        shape = RoundedCornerShape(8.dp),
+                        color = MaterialTheme.colorScheme.primaryContainer
+                    ) {
+                        Box(
+                            modifier = Modifier.padding(horizontal = 9.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = "FLOAT",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onPrimaryContainer
+                            )
+                        }
+                    }
                 }
             }
 

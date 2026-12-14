@@ -37,7 +37,7 @@ OpenKey brings that idea to Android as a real system keyboard (an IME):
 
 **No accuracy line drawn for the user.** Whisper Tiny is about 100 MB. Cohere Transcribe is about 2.7 GB and far more accurate. Both ship in the app, along with Parakeet, Moonshine, SenseVoice, and Vosk, and any Sherpa-ONNX model can be imported from Hugging Face. How you use the keyboard decides which model you download. Honest note: Sherpa-ONNX was a lazy call. It was the first thing the AI suggested, and I went with it.
 
-**The keyboard opens in the right mode.** A small decision model reads the field type Android reports and picks the surface: voice in a message box, QWERTY in an address bar or search field, number pad for phone and PIN fields. Simplicity drove this, not privacy theory. When it guesses wrong, the button at the top left switches surfaces.
+**The keyboard opens in the right mode — and floats like Wispr Flow for voice.** A small decision model reads the field type Android reports and picks the surface: voice in a message box, QWERTY in an address bar or search field, number pad for phone and PIN fields. In voice mode, HandyKey renders as a compact, draggable floating mic pill inside a transparent, touch-through IME window (`onComputeInsets` + `TOUCHABLE_INSETS_REGION`), so the underlying app stays full-screen and interactive without needing Accessibility Services or overlay permissions. Tap to speak and insert directly into the focused text box, drag to reposition, or tap the keyboard icon to expand QWERTY.
 
 **QWERTY still has to feel like a real keyboard.** Even on a voice-first IME, you fall back to typing every day. Swipe-to-type runs locally in plain Kotlin against a built-in English lexicon plus your personal dictionary, with a live trail and tappable word suggestions. The action key shows **Enter** instead of **Done**, holding Backspace keeps deleting continuously until you lift your finger, and long-pressing the spacebar pops open Android's keyboard switcher menu.
 
@@ -60,12 +60,14 @@ Note: the app installs as HandyKey today. The rename to OpenKey is coming.
 
 | Model | Engine | Languages | Approx. size |
 |---|---|---|---|
-| OpenAI Whisper Tiny EN (int8) | Sherpa-ONNX | English | ~100 MB |
+| OpenAI Whisper Tiny EN (int8) | Sherpa-ONNX | English | ~42 MB |
+| Dolphin Base CTC Multi-Lang (int8) | Sherpa-ONNX | 40 Indic & Asian langs (incl. Hindi, Tamil, Telugu, Marathi, Bengali, Gujarati, Punjabi) | ~190 MB |
+| OpenAI Whisper Tiny / Base / Small Multilingual (int8) | Sherpa-ONNX | 99 languages (incl. Hindi & Hinglish) | ~105–360 MB |
 | Moonshine Tiny EN (int8) | Sherpa-ONNX | English | ~50 MB |
 | SenseVoice Small (int8) | Sherpa-ONNX | EN, ZH, JA, KO, Cantonese | ~230 MB |
 | NVIDIA Parakeet TDT 0.6B v3 (int8) | Sherpa-ONNX | 25 European languages | ~640 MB |
-| Cohere Transcribe 14-Lang (int8) | Sherpa-ONNX | 14 languages | ~2.7 GB |
-| Vosk Compact | Vosk | EN-US, EN-IN, ES, FR, DE, JA, PT | 30–50 MB each |
+| Cohere Transcribe 14-Lang (int8) | Sherpa-ONNX | 14 languages | ~1.65 GB |
+| Vosk Compact | Vosk | EN-US, EN-IN, HI, GU, TE, ES, FR, DE, ZH, JA, KO, PT | 31–100 MB each |
 | Google AI Core Speech (Advanced / Basic) | ML Kit GenAI | English (US) | System-managed |
 | Android on-device recognizer | Android | System default | Built in (fallback) |
 

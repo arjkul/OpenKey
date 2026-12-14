@@ -2,6 +2,10 @@ package com.example.ime
 
 import android.content.Context
 import android.content.Intent
+import android.graphics.Color
+import android.graphics.Rect
+import android.graphics.Region
+import android.graphics.drawable.ColorDrawable
 import android.inputmethodservice.InputMethodService
 import android.os.Build
 import android.os.VibrationEffect
@@ -10,9 +14,11 @@ import android.os.VibratorManager
 import android.text.InputType
 import android.view.KeyEvent
 import android.view.View
+import android.view.WindowManager
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -20,6 +26,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.ViewCompositionStrategy
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.LifecycleRegistry
@@ -33,7 +40,6 @@ import androidx.savedstate.SavedStateRegistryOwner
 import androidx.savedstate.setViewTreeSavedStateRegistryOwner
 import com.example.HandyKeyApplication
 import com.example.MainActivity
-import com.example.data.model.DefaultKeyboardView
 import com.example.data.model.DictationTriggerMode
 import com.example.data.model.KeyboardPanelMode
 import com.example.data.model.SpeechModelCatalog
@@ -70,6 +76,9 @@ class HandyKeyInputMethodService :
     private var releaseModelJob: Job? = null
 
     private lateinit var dictationController: DictationSessionController
+    private var inputComposeView: ComposeView? = null
+    private var floatingTouchableRects: List<Rect> = emptyList()
+
     private var currentPanelMode by mutableStateOf(KeyboardPanelMode.VOICE)
     private var currentNumericVariant by mutableStateOf(NumericKeypadVariant.STANDARD)
     private var currentContextBadge by mutableStateOf<String?>(null)
@@ -78,6 +87,9 @@ class HandyKeyInputMethodService :
     private var currentEditorImeOptions: Int = 0
     private var currentEditorInputType: Int = 0
     private var cachedPrefs: KeyboardPreferences = KeyboardPreferences()
+
+    private val isFloatingVoiceActive: Boolean
+        get() = cachedPrefs.floatingMicWidgetEnabled && currentPanelMode == KeyboardPanelMode.VOICE
 
     private val appContainer
         get() = (application as HandyKeyApplication).container
@@ -120,18 +132,87 @@ class HandyKeyInputMethodService :
 
         serviceScope.launch {
             appContainer.repository.preferencesFlow.collect { prefs ->
+                val wasFloating = isFloatingVoiceActive
                 cachedPrefs = prefs
+                if (wasFloating != isFloatingVoiceActive) {
+                    requestInsetsRefresh()
+                }
             }
         }
     }
 
+    override fun onEvaluateFullscreenMode(): Boolean = false
+
+    override fun onComputeInsets(outInsets: Insets) {
+        if (!isFloatingVoiceActive) {
+            super.onComputeInsets(outInsets)
+            return
+        }
+
+        val decorView = window?.window?.decorView
+        val decorHeight = decorView?.height ?: 0
+        val decorWidth = decorView?.width ?: 0
+        if (decorHeight <= 0 || decorWidth <= 0) {
+            super.onComputeInsets(outInsets)
+            return
+        }
+
+        // Keep the underlying app full-screen and unobstructed while floating
+        outInsets.contentTopInsets = decorHeight
+        outInsets.visibleTopInsets = decorHeight
+        outInsets.touchableInsets = Insets.TOUCHABLE_INSETS_REGION
+        outInsets.touchableRegion.setEmpty()
+
+        val rects = floatingTouchableRects
+        if (rects.isNotEmpty()) {
+            val slopPx = (6f * resources.displayMetrics.density).toInt()
+            rects.forEach { rect ->
+                outInsets.touchableRegion.op(
+                    (rect.left - slopPx).coerceAtLeast(0),
+                    (rect.top - slopPx).coerceAtLeast(0),
+                    (rect.right + slopPx).coerceAtMost(decorWidth),
+                    (rect.bottom + slopPx).coerceAtMost(decorHeight),
+                    Region.Op.UNION
+                )
+            }
+        } else {
+            // Safe initial touchable region on first frame before Compose layout reports exact bounds
+            val halfW = (170f * resources.displayMetrics.density).toInt()
+            val heightPx = (140f * resources.displayMetrics.density).toInt()
+            outInsets.touchableRegion.set(
+                (decorWidth / 2 - halfW).coerceAtLeast(0),
+                (decorHeight - heightPx).coerceAtLeast(0),
+                (decorWidth / 2 + halfW).coerceAtMost(decorWidth),
+                decorHeight
+            )
+        }
+    }
+
+    private fun configureTransparentImeWindow() {
+        window?.window?.apply {
+            setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
+            clearFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
+        }
+    }
+
+    private fun requestInsetsRefresh() {
+        inputComposeView?.post {
+            inputComposeView?.requestLayout()
+            window?.window?.decorView?.requestLayout()
+        }
+    }
+
     override fun onCreateInputView(): View {
+        configureTransparentImeWindow()
+
         val decorView = window?.window?.decorView
         decorView?.setViewTreeLifecycleOwner(this)
         decorView?.setViewTreeViewModelStoreOwner(this)
         decorView?.setViewTreeSavedStateRegistryOwner(this)
 
         return ComposeView(this).apply {
+            inputComposeView = this
+            setBackgroundColor(Color.TRANSPARENT)
             setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
             setViewTreeLifecycleOwner(this@HandyKeyInputMethodService)
             setViewTreeViewModelStoreOwner(this@HandyKeyInputMethodService)
@@ -161,62 +242,133 @@ class HandyKeyInputMethodService :
                     .distinct()
                     .toList()
                 val activeModel = SpeechModelCatalog.findById(prefs.activeModelId, customModels)
+                val showFloatingMic = prefs.floatingMicWidgetEnabled && currentPanelMode == KeyboardPanelMode.VOICE
+
+                LaunchedEffect(showFloatingMic) {
+                    if (!showFloatingMic) {
+                        floatingTouchableRects = emptyList()
+                    }
+                    requestInsetsRefresh()
+                }
 
                 HandyKeyTheme(
                     themeMode = prefs.themeMode,
                     dynamicColor = prefs.dynamicColorEnabled
                 ) {
-                    HandyKeyKeyboardRoot(
-                        panelMode = currentPanelMode,
-                        onPanelModeChange = { currentPanelMode = it },
-                        dictationState = dictationState,
-                        activeModel = activeModel,
-                        triggerMode = prefs.triggerMode,
-                        recentHistory = recentHistory,
-                        showNextImeKey = shouldOfferSwitchingToNextInputMethod(),
-                        enterActionLabel = enterActionLabel,
-                        onMicTapToggle = { dictationController.toggleRecording() },
-                        onMicHoldStart = { dictationController.startRecording(locked = false) },
-                        onMicHoldRelease = { dictationController.onHoldRelease() },
-                        onLockHandsFree = { dictationController.lockHandsFree() },
-                        onCycleModel = { cycleActiveReadyModel() },
-                        onToggleTriggerMode = { toggleTriggerMode() },
-                        onCommitChar = { ch ->
-                            dictationController.clearLastCommitted()
-                            currentInputConnection?.commitText(ch, 1)
-                        },
-                        onCommitSwipedWord = { word ->
-                            commitSwipedWord(word)
-                        },
-                        onReplaceLastWord = { previousLength, replacement ->
-                            replaceLastSwipedSpan(previousLength, replacement)
-                        },
-                        onBackspace = { handleBackspace() },
-                        onEnter = { handleEnter() },
-                        onUndoDictation = { dictationController.undoLastDictation() },
-                        onApplyPolish = { transform -> dictationController.applyPolishTransform(transform) },
-                        onPasteHistoryEntry = { entry ->
-                            val payload = if (prefs.autoSpaceAfterCommit) "${entry.finalText} " else entry.finalText
-                            currentInputConnection?.commitText(payload, 1)
-                            currentPanelMode = KeyboardPanelMode.VOICE
-                        },
-                        onNextIme = {
-                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-                                switchToNextInputMethod(false)
-                            } else {
-                                @Suppress("DEPRECATION")
-                                switchToNextInputMethod(false)
-                            }
-                        },
-                        onShowImePicker = { showInputMethodPicker() },
-                        onOpenSettings = { openCompanionStudio() },
-                        onDismissBanner = { dictationController.dismissBanner() },
-                        onHapticTick = { performHapticTick() },
-                        customDictionaryWords = customWords,
-                        numericVariant = currentNumericVariant,
-                        detectedContextBadge = currentContextBadge,
-                        modifier = Modifier.navigationBarsPadding()
-                    )
+                    if (showFloatingMic) {
+                        FloatingMicOverlayStage(
+                            dictationState = dictationState,
+                            activeModel = activeModel,
+                            speechLanguageCode = prefs.speechLanguageCode,
+                            triggerMode = prefs.triggerMode,
+                            showNextImeKey = shouldOfferSwitchingToNextInputMethod(),
+                            enterActionLabel = enterActionLabel,
+                            savedOffsetXFraction = prefs.floatingMicOffsetXFraction,
+                            savedOffsetYDp = prefs.floatingMicOffsetYDp,
+                            stageHeight = 250.dp,
+                            onPositionCommitted = { xFrac, yDp ->
+                                serviceScope.launch {
+                                    appContainer.preferencesRepository.setFloatingMicPosition(xFrac, yDp)
+                                }
+                            },
+                            onMicTapToggle = { dictationController.toggleRecording() },
+                            onMicHoldStart = { dictationController.startRecording(locked = false) },
+                            onMicHoldRelease = { dictationController.onHoldRelease() },
+                            onLockHandsFree = { dictationController.lockHandsFree() },
+                            onSwitchPanel = { nextMode ->
+                                currentPanelMode = nextMode
+                                requestInsetsRefresh()
+                            },
+                            onSwitchToDockedVoice = {
+                                serviceScope.launch {
+                                    appContainer.preferencesRepository.setFloatingMicWidgetEnabled(false)
+                                }
+                            },
+                            onCycleModel = { cycleActiveReadyModel() },
+                            onToggleTriggerMode = { toggleTriggerMode() },
+                            onBackspace = { handleBackspace() },
+                            onEnter = { handleEnter() },
+                            onUndoDictation = { dictationController.undoLastDictation() },
+                            onApplyPolish = { transform -> dictationController.applyPolishTransform(transform) },
+                            onNextIme = {
+                                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                                    switchToNextInputMethod(false)
+                                } else {
+                                    @Suppress("DEPRECATION")
+                                    switchToNextInputMethod(false)
+                                }
+                            },
+                            onShowImePicker = { showInputMethodPicker() },
+                            onOpenSettings = { openCompanionStudio() },
+                            onDismissBanner = { dictationController.dismissBanner() },
+                            onHapticTick = { performHapticTick() },
+                            onTouchableRectsChanged = { rects ->
+                                floatingTouchableRects = rects
+                                requestInsetsRefresh()
+                            },
+                            modifier = Modifier.navigationBarsPadding()
+                        )
+                    } else {
+                        HandyKeyKeyboardRoot(
+                            panelMode = currentPanelMode,
+                            onPanelModeChange = { nextMode ->
+                                currentPanelMode = nextMode
+                                requestInsetsRefresh()
+                            },
+                            dictationState = dictationState,
+                            activeModel = activeModel,
+                            triggerMode = prefs.triggerMode,
+                            recentHistory = recentHistory,
+                            showNextImeKey = shouldOfferSwitchingToNextInputMethod(),
+                            enterActionLabel = enterActionLabel,
+                            onMicTapToggle = { dictationController.toggleRecording() },
+                            onMicHoldStart = { dictationController.startRecording(locked = false) },
+                            onMicHoldRelease = { dictationController.onHoldRelease() },
+                            onLockHandsFree = { dictationController.lockHandsFree() },
+                            onCycleModel = { cycleActiveReadyModel() },
+                            onToggleTriggerMode = { toggleTriggerMode() },
+                            onCommitChar = { ch ->
+                                dictationController.clearLastCommitted()
+                                currentInputConnection?.commitText(ch, 1)
+                            },
+                            onCommitSwipedWord = { word ->
+                                commitSwipedWord(word)
+                            },
+                            onReplaceLastWord = { previousLength, replacement ->
+                                replaceLastSwipedSpan(previousLength, replacement)
+                            },
+                            onBackspace = { handleBackspace() },
+                            onEnter = { handleEnter() },
+                            onUndoDictation = { dictationController.undoLastDictation() },
+                            onApplyPolish = { transform -> dictationController.applyPolishTransform(transform) },
+                            onPasteHistoryEntry = { entry ->
+                                val payload = if (prefs.autoSpaceAfterCommit) "${entry.finalText} " else entry.finalText
+                                currentInputConnection?.commitText(payload, 1)
+                                currentPanelMode = KeyboardPanelMode.VOICE
+                            },
+                            onNextIme = {
+                                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                                    switchToNextInputMethod(false)
+                                } else {
+                                    @Suppress("DEPRECATION")
+                                    switchToNextInputMethod(false)
+                                }
+                            },
+                            onShowImePicker = { showInputMethodPicker() },
+                            onOpenSettings = { openCompanionStudio() },
+                            onDismissBanner = { dictationController.dismissBanner() },
+                            onHapticTick = { performHapticTick() },
+                            onEnableFloatingMic = {
+                                serviceScope.launch {
+                                    appContainer.preferencesRepository.setFloatingMicWidgetEnabled(true)
+                                }
+                            },
+                            customDictionaryWords = customWords,
+                            numericVariant = currentNumericVariant,
+                            detectedContextBadge = currentContextBadge,
+                            modifier = Modifier.navigationBarsPadding()
+                        )
+                    }
                 }
             }
         }
@@ -224,6 +376,7 @@ class HandyKeyInputMethodService :
 
     override fun onStartInputView(info: EditorInfo?, restarting: Boolean) {
         super.onStartInputView(info, restarting)
+        configureTransparentImeWindow()
         releaseModelJob?.cancel()
         lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_START)
         lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_RESUME)
@@ -256,6 +409,7 @@ class HandyKeyInputMethodService :
         currentPanelMode = decision.panelMode
         currentNumericVariant = decision.numericVariant
         currentContextBadge = decision.category.badgeLabel
+        requestInsetsRefresh()
     }
 
     override fun onFinishInputView(finishingInput: Boolean) {

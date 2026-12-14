@@ -5,6 +5,7 @@ import android.util.Log
 import com.example.data.model.ModelFileSpec
 import com.example.data.model.SherpaModelArchitecture
 import com.example.data.model.SpeechEngineType
+import com.example.data.model.SpeechLanguageCatalog
 import com.example.data.model.SpeechModelSpec
 import com.example.data.repository.HandyKeyRepository
 import java.io.BufferedInputStream
@@ -133,7 +134,7 @@ class ModelDownloadManager(
      */
     suspend fun resolveCustomHuggingFaceRepo(
         rawInput: String,
-        languageCode: String = "en-US"
+        languageCode: String = SpeechLanguageCatalog.AUTO
     ): HuggingFaceImportResult = withContext(Dispatchers.IO) {
         val repoId = rawInput.trim()
             .removePrefix("https://huggingface.co/")
@@ -217,6 +218,11 @@ class ModelDownloadManager(
                     pickPreferredOnnx(onnxFiles, "encoder")?.let { selectedFiles.add(it) }
                     pickPreferredOnnx(onnxFiles, "decoder")?.let { selectedFiles.add(it) }
                 }
+                lowerRepo.contains("dolphin") -> {
+                    arch = SherpaModelArchitecture.DOLPHIN_CTC
+                    val single = pickPreferredOnnx(onnxFiles, "model") ?: onnxFiles.first()
+                    selectedFiles.add(single)
+                }
                 else -> {
                     arch = SherpaModelArchitecture.SENSE_VOICE
                     val single = pickPreferredOnnx(onnxFiles, "model") ?: onnxFiles.first()
@@ -240,14 +246,16 @@ class ModelDownloadManager(
 
             val safeId = "hf_custom_" + repoId.lowercase().replace(Regex("[^a-z0-9]+"), "_")
             val shortName = repoId.substringAfter('/')
+            val normalizedLang = languageCode.ifBlank { SpeechLanguageCatalog.AUTO }
+            val langDisplay = SpeechLanguageCatalog.findByCode(normalizedLang).displayName
             val spec = SpeechModelSpec(
                 id = safeId,
                 displayName = shortName,
                 shortBadge = "HF",
                 subtitle = "Hugging Face · ${arch.name.replace('_', ' ')} · $repoId",
                 engineType = SpeechEngineType.SHERPA_ONNX,
-                languageCode = languageCode,
-                languageLabel = languageCode.uppercase(),
+                languageCode = normalizedLang,
+                languageLabel = langDisplay,
                 sizeMb = 120,
                 downloadFiles = distinctFiles,
                 sherpaArchitecture = arch,

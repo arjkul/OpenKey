@@ -77,6 +77,7 @@ import com.example.data.model.SpeechModelSpec
 import com.example.data.model.TextPolishTransform
 import com.example.data.preferences.KeyboardPreferences
 import com.example.data.repository.DictationStats
+import com.example.ime.FloatingMicOverlayStage
 import com.example.ime.HandyKeyKeyboardRoot
 import com.example.ime.NumericKeypadVariant
 import com.example.speech.DictationUiState
@@ -127,6 +128,8 @@ fun StudioScreen(
     onPasteHistory: (TranscriptionEntryEntity) -> Unit,
     onDismissBanner: () -> Unit,
     onHapticTick: () -> Unit,
+    onSetFloatingMicWidget: (Boolean) -> Unit = {},
+    onSaveFloatingMicPosition: (Float, Float) -> Unit = { _, _ -> },
     customDictionaryWords: List<String> = emptyList(),
     modifier: Modifier = Modifier
 ) {
@@ -424,53 +427,140 @@ fun StudioScreen(
 
                         Spacer(modifier = Modifier.height(10.dp))
 
-                        // Embedded Tactile Dark Studio Keyboard Deck for instant in-app testing
-                        HandyKeyKeyboardRoot(
-                            panelMode = scratchpadPanelMode,
-                            onPanelModeChange = onPanelModeChange,
-                            dictationState = dictationState,
-                            activeModel = activeModel,
-                            triggerMode = preferences.triggerMode,
-                            recentHistory = recentHistory,
-                            showNextImeKey = false,
-                            enterActionLabel = scratchpadFieldPreset.enterActionLabel,
-                            numericVariant = scratchpadNumericVariant,
-                            detectedContextBadge = scratchpadContextBadge,
-                            onMicTapToggle = {
-                                if (!readiness.hasMicPermission) {
-                                    onRequestMicPermission()
-                                } else {
-                                    onMicTapToggle()
+                        // Interactive Floating Mic Widget OR Docked Keyboard Deck
+                        if (preferences.floatingMicWidgetEnabled && scratchpadPanelMode == KeyboardPanelMode.VOICE) {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(bottomStart = 20.dp, bottomEnd = 20.dp))
+                                    .background(
+                                        Brush.verticalGradient(
+                                            colors = listOf(
+                                                MaterialTheme.colorScheme.surfaceContainerLowest,
+                                                MaterialTheme.colorScheme.surfaceContainer
+                                            )
+                                        )
+                                    )
+                            ) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 14.dp, vertical = 6.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    Text(
+                                        text = if (preferences.triggerMode == com.example.data.model.DictationTriggerMode.TAP_TO_TOGGLE) {
+                                            stringResource(R.string.floating_mic_hint)
+                                        } else {
+                                            stringResource(R.string.floating_mic_hold_hint)
+                                        },
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                    TextButton(
+                                        onClick = { onSetFloatingMicWidget(false) },
+                                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
+                                        modifier = Modifier.testTag("studio_switch_docked_button")
+                                    ) {
+                                        Text(
+                                            text = "Full Deck",
+                                            style = MaterialTheme.typography.labelSmall
+                                        )
+                                    }
                                 }
-                            },
-                            onMicHoldStart = {
-                                if (!readiness.hasMicPermission) {
-                                    onRequestMicPermission()
-                                } else {
-                                    onMicHoldStart()
-                                }
-                            },
-                            onMicHoldRelease = onMicHoldRelease,
-                            onLockHandsFree = onLockHandsFree,
-                            onCycleModel = onCycleModel,
-                            onToggleTriggerMode = onToggleTriggerMode,
-                            onCommitChar = onCommitChar,
-                            onCommitSwipedWord = onCommitSwipedWord,
-                            onReplaceLastWord = onReplaceLastWord,
-                            onBackspace = onBackspace,
-                            onEnter = onEnter,
-                            onUndoDictation = onUndoDictation,
-                            onApplyPolish = onApplyPolish,
-                            onPasteHistoryEntry = onPasteHistory,
-                            onNextIme = onOpenImePicker,
-                            onShowImePicker = onOpenImePicker,
-                            onOpenSettings = onNavigateToSettings,
-                            onDismissBanner = onDismissBanner,
-                            onHapticTick = onHapticTick,
-                            customDictionaryWords = customDictionaryWords,
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(bottomStart = 20.dp, bottomEnd = 20.dp))
-                        )
+
+                                FloatingMicOverlayStage(
+                                    dictationState = dictationState,
+                                    activeModel = activeModel,
+                                    speechLanguageCode = preferences.speechLanguageCode,
+                                    triggerMode = preferences.triggerMode,
+                                    showNextImeKey = false,
+                                    enterActionLabel = scratchpadFieldPreset.enterActionLabel,
+                                    savedOffsetXFraction = preferences.floatingMicOffsetXFraction,
+                                    savedOffsetYDp = preferences.floatingMicOffsetYDp,
+                                    stageHeight = 188.dp,
+                                    onPositionCommitted = onSaveFloatingMicPosition,
+                                    onMicTapToggle = {
+                                        if (!readiness.hasMicPermission) {
+                                            onRequestMicPermission()
+                                        } else {
+                                            onMicTapToggle()
+                                        }
+                                    },
+                                    onMicHoldStart = {
+                                        if (!readiness.hasMicPermission) {
+                                            onRequestMicPermission()
+                                        } else {
+                                            onMicHoldStart()
+                                        }
+                                    },
+                                    onMicHoldRelease = onMicHoldRelease,
+                                    onLockHandsFree = onLockHandsFree,
+                                    onSwitchPanel = onPanelModeChange,
+                                    onSwitchToDockedVoice = { onSetFloatingMicWidget(false) },
+                                    onCycleModel = onCycleModel,
+                                    onToggleTriggerMode = onToggleTriggerMode,
+                                    onBackspace = onBackspace,
+                                    onEnter = onEnter,
+                                    onUndoDictation = onUndoDictation,
+                                    onApplyPolish = onApplyPolish,
+                                    onNextIme = onOpenImePicker,
+                                    onShowImePicker = onOpenImePicker,
+                                    onOpenSettings = onNavigateToSettings,
+                                    onDismissBanner = onDismissBanner,
+                                    onHapticTick = onHapticTick
+                                )
+                            }
+                        } else {
+                            HandyKeyKeyboardRoot(
+                                panelMode = scratchpadPanelMode,
+                                onPanelModeChange = onPanelModeChange,
+                                dictationState = dictationState,
+                                activeModel = activeModel,
+                                triggerMode = preferences.triggerMode,
+                                recentHistory = recentHistory,
+                                showNextImeKey = false,
+                                enterActionLabel = scratchpadFieldPreset.enterActionLabel,
+                                numericVariant = scratchpadNumericVariant,
+                                detectedContextBadge = scratchpadContextBadge,
+                                onMicTapToggle = {
+                                    if (!readiness.hasMicPermission) {
+                                        onRequestMicPermission()
+                                    } else {
+                                        onMicTapToggle()
+                                    }
+                                },
+                                onMicHoldStart = {
+                                    if (!readiness.hasMicPermission) {
+                                        onRequestMicPermission()
+                                    } else {
+                                        onMicHoldStart()
+                                    }
+                                },
+                                onMicHoldRelease = onMicHoldRelease,
+                                onLockHandsFree = onLockHandsFree,
+                                onCycleModel = onCycleModel,
+                                onToggleTriggerMode = onToggleTriggerMode,
+                                onCommitChar = onCommitChar,
+                                onCommitSwipedWord = onCommitSwipedWord,
+                                onReplaceLastWord = onReplaceLastWord,
+                                onBackspace = onBackspace,
+                                onEnter = onEnter,
+                                onUndoDictation = onUndoDictation,
+                                onApplyPolish = onApplyPolish,
+                                onPasteHistoryEntry = onPasteHistory,
+                                onNextIme = onOpenImePicker,
+                                onShowImePicker = onOpenImePicker,
+                                onOpenSettings = onNavigateToSettings,
+                                onDismissBanner = onDismissBanner,
+                                onHapticTick = onHapticTick,
+                                onEnableFloatingMic = { onSetFloatingMicWidget(true) },
+                                customDictionaryWords = customDictionaryWords,
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(bottomStart = 20.dp, bottomEnd = 20.dp))
+                            )
+                        }
                     }
                 }
             }

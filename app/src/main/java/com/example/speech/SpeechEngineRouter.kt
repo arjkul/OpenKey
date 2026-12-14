@@ -1,6 +1,7 @@
 package com.example.speech
 
 import com.example.data.model.SpeechEngineType
+import com.example.data.model.SpeechLanguageCatalog
 import com.example.data.model.SpeechModelCatalog
 import com.example.data.model.SpeechModelSpec
 import com.example.data.repository.HandyKeyRepository
@@ -18,7 +19,10 @@ class SpeechEngineRouter(
 ) {
     private var currentActiveEngineType: SpeechEngineType? = null
 
-    fun startListening(modelSpec: SpeechModelSpec): Flow<TranscriptionEvent> = flow {
+    fun startListening(
+        modelSpec: SpeechModelSpec,
+        speechLanguageCode: String = SpeechLanguageCatalog.AUTO
+    ): Flow<TranscriptionEvent> = flow {
         when (modelSpec.engineType) {
             SpeechEngineType.AICORE_ADVANCED,
             SpeechEngineType.AICORE_BASIC -> {
@@ -46,7 +50,8 @@ class SpeechEngineRouter(
                             emitAll(
                                 localSherpaOnnxSpeechEngine.startListening(
                                     verifiedFallbackPath,
-                                    fallbackSpec
+                                    fallbackSpec,
+                                    speechLanguageCode
                                 )
                             )
                         } else {
@@ -65,7 +70,7 @@ class SpeechEngineRouter(
                             )
                         )
                         currentActiveEngineType = SpeechEngineType.ANDROID_ON_DEVICE
-                        emitAll(androidFallbackEngine.startListening(modelSpec.toLocale()))
+                        emitAll(androidFallbackEngine.startListening(modelSpec.toLocale(speechLanguageCode)))
                     }
                 }
             }
@@ -74,7 +79,13 @@ class SpeechEngineRouter(
                 val verifiedPath = repository.getVerifiedLocalModelPath(modelSpec.id)
                 if (verifiedPath != null) {
                     currentActiveEngineType = SpeechEngineType.SHERPA_ONNX
-                    emitAll(localSherpaOnnxSpeechEngine.startListening(verifiedPath, modelSpec))
+                    emitAll(
+                        localSherpaOnnxSpeechEngine.startListening(
+                            verifiedPath,
+                            modelSpec,
+                            speechLanguageCode
+                        )
+                    )
                 } else {
                     emit(
                         TranscriptionEvent.Error(
@@ -100,7 +111,7 @@ class SpeechEngineRouter(
 
             SpeechEngineType.ANDROID_ON_DEVICE -> {
                 currentActiveEngineType = SpeechEngineType.ANDROID_ON_DEVICE
-                emitAll(androidFallbackEngine.startListening(modelSpec.toLocale()))
+                emitAll(androidFallbackEngine.startListening(modelSpec.toLocale(speechLanguageCode)))
             }
         }
     }
@@ -108,13 +119,22 @@ class SpeechEngineRouter(
     fun transcribeSavedAudio(
         modelSpec: SpeechModelSpec,
         pcm16k: ShortArray,
-        sourceLabel: String
+        sourceLabel: String,
+        speechLanguageCode: String = SpeechLanguageCatalog.AUTO
     ): Flow<TranscriptionEvent> = flow {
         when (modelSpec.engineType) {
             SpeechEngineType.SHERPA_ONNX -> {
                 val verifiedPath = repository.getVerifiedLocalModelPath(modelSpec.id)
                 if (verifiedPath != null) {
-                    emitAll(localSherpaOnnxSpeechEngine.transcribePcm(verifiedPath, modelSpec, pcm16k, sourceLabel))
+                    emitAll(
+                        localSherpaOnnxSpeechEngine.transcribePcm(
+                            verifiedPath,
+                            modelSpec,
+                            pcm16k,
+                            sourceLabel,
+                            speechLanguageCode
+                        )
+                    )
                 } else {
                     emit(
                         TranscriptionEvent.Error(
@@ -157,7 +177,8 @@ class SpeechEngineRouter(
                                 verifiedFallbackPath,
                                 fallbackSpec,
                                 pcm16k,
-                                sourceLabel
+                                sourceLabel,
+                                speechLanguageCode
                             )
                         )
                     } else {

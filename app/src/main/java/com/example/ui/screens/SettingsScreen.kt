@@ -44,6 +44,7 @@ fun SettingsScreen(
     onSetDynamicColor: (Boolean) -> Unit,
     onSetTriggerMode: (DictationTriggerMode) -> Unit,
     onSetDefaultKeyboardView: (DefaultKeyboardView) -> Unit,
+    onSetFloatingMicWidget: (Boolean) -> Unit,
     onSetRemoveFillerWords: (Boolean) -> Unit,
     onSetAutoProofread: (Boolean) -> Unit,
     onSetLivePartialComposing: (Boolean) -> Unit,
@@ -175,6 +176,16 @@ fun SettingsScreen(
                                 }
                             }
                         }
+
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+
+                        SettingToggleRow(
+                            title = "Floating Mic Widget (Wispr Flow Style)",
+                            subtitle = "Show a compact, draggable floating mic pill instead of a full keyboard when dictating. Touches outside the pill pass straight through to the app underneath.",
+                            checked = preferences.floatingMicWidgetEnabled,
+                            testTag = "toggle_floating_mic_widget",
+                            onCheckedChange = onSetFloatingMicWidget
+                        )
 
                         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
 

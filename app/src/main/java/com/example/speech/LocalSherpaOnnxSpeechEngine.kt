@@ -4,9 +4,11 @@ import android.annotation.SuppressLint
 import android.media.AudioRecord
 import android.util.Log
 import com.example.data.model.SherpaModelArchitecture
+import com.example.data.model.SpeechLanguageCatalog
 import com.example.data.model.SpeechModelSpec
 import com.k2fsa.sherpa.onnx.FeatureConfig
 import com.k2fsa.sherpa.onnx.OfflineCohereTranscribeModelConfig
+import com.k2fsa.sherpa.onnx.OfflineDolphinModelConfig
 import com.k2fsa.sherpa.onnx.OfflineModelConfig
 import com.k2fsa.sherpa.onnx.OfflineMoonshineModelConfig
 import com.k2fsa.sherpa.onnx.OfflineRecognizer
@@ -39,11 +41,13 @@ class LocalSherpaOnnxSpeechEngine {
     @Synchronized
     private fun loadOrReuseRecognizer(
         modelDirPath: String,
-        spec: SpeechModelSpec
+        spec: SpeechModelSpec,
+        languageOverride: String = SpeechLanguageCatalog.AUTO
     ): OfflineRecognizer {
         val arch = spec.sherpaArchitecture
             ?: throw IllegalStateException("Missing ONNX architecture for ${spec.displayName}")
-        val key = "$modelDirPath::${arch.name}::${spec.shortLangCode()}"
+        val resolvedLang = resolveRequestedLanguage(spec, languageOverride)
+        val key = "$modelDirPath::${arch.name}::$resolvedLang"
         if (cachedKey == key && cachedRecognizer != null) {
             return cachedRecognizer!!
         }
@@ -69,11 +73,12 @@ class LocalSherpaOnnxSpeechEngine {
                     ?: throw IllegalStateException("Cohere encoder .onnx file missing.")
                 val decoder = findOnnx(files, listOf("decoder"))
                     ?: throw IllegalStateException("Cohere decoder .onnx file missing.")
+                val cohereLang = resolvedLang.takeIf { it in COHERE_SUPPORTED_LANGS } ?: "en"
                 OfflineModelConfig(
                     cohereTranscribe = OfflineCohereTranscribeModelConfig(
                         encoder = encoder,
                         decoder = decoder,
-                        language = spec.shortLangCode().ifBlank { "en" },
+                        language = cohereLang,
                         usePunct = true,
                         useItn = true
                     ),
@@ -133,11 +138,17 @@ class LocalSherpaOnnxSpeechEngine {
                     ?: throw IllegalStateException("Whisper encoder .onnx missing.")
                 val decoder = findOnnx(files, listOf("decoder"))
                     ?: throw IllegalStateException("Whisper decoder .onnx missing.")
+                // English-only (.en) models require "en"; multilingual Whisper accepts "" (auto) or ISO code (e.g. "hi")
+                val whisperLang = if (spec.isEnglishOnlyModel()) {
+                    "en"
+                } else {
+                    resolvedLang
+                }
                 OfflineModelConfig(
                     whisper = OfflineWhisperModelConfig(
                         encoder = encoder,
                         decoder = decoder,
-                        language = spec.shortLangCode().ifBlank { "en" },
+                        language = whisperLang,
                         task = "transcribe"
                     ),
                     tokens = tokensPath,
@@ -151,11 +162,27 @@ class LocalSherpaOnnxSpeechEngine {
                 val model = findOnnx(files, listOf("model"))
                     ?: files.firstOrNull { it.name.endsWith(".onnx") }?.absolutePath
                     ?: throw IllegalStateException("SenseVoice .onnx model missing.")
+                val senseLang = resolvedLang.takeIf { it in SENSE_VOICE_SUPPORTED_LANGS } ?: ""
                 OfflineModelConfig(
                     senseVoice = OfflineSenseVoiceModelConfig(
                         model = model,
-                        language = "",
+                        language = senseLang,
                         useInverseTextNormalization = true
+                    ),
+                    tokens = tokensPath,
+                    numThreads = numThreads,
+                    provider = "cpu",
+                    debug = false
+                )
+            }
+
+            SherpaModelArchitecture.DOLPHIN_CTC -> {
+                val model = findOnnx(files, listOf("model"))
+                    ?: files.firstOrNull { it.name.endsWith(".onnx") }?.absolutePath
+                    ?: throw IllegalStateException("Dolphin CTC .onnx model missing.")
+                OfflineModelConfig(
+                    dolphin = OfflineDolphinModelConfig(
+                        model = model
                     ),
                     tokens = tokensPath,
                     numThreads = numThreads,
@@ -192,13 +219,14 @@ class LocalSherpaOnnxSpeechEngine {
     @SuppressLint("MissingPermission")
     fun startListening(
         modelDirPath: String,
-        spec: SpeechModelSpec
+        spec: SpeechModelSpec,
+        languageOverride: String = SpeechLanguageCatalog.AUTO
     ): Flow<TranscriptionEvent> = flow {
         shouldStop.set(false)
         emit(TranscriptionEvent.Preparing)
 
         val recognizer = try {
-            loadOrReuseRecognizer(modelDirPath, spec)
+            loadOrReuseRecognizer(modelDirPath, spec, languageOverride)
         } catch (t: Throwable) {
             Log.e(TAG, "Failed initializing Sherpa-ONNX model ${spec.id}", t)
             emit(TranscriptionEvent.Error("Could not load ${spec.displayName}: ${t.message}"))
@@ -230,11 +258,12 @@ class LocalSherpaOnnxSpeechEngine {
             val startedAt = System.currentTimeMillis()
             var lastPreviewAt = startedAt
 
-            // Fast models (Moonshine, Whisper Tiny, SenseVoice) can run rolling partial previews while speaking
+            // Fast models (Moonshine, Whisper, SenseVoice, Dolphin CTC) can run rolling partial previews while speaking
             val enableLivePreview = spec.sherpaArchitecture in setOf(
                 SherpaModelArchitecture.MOONSHINE,
                 SherpaModelArchitecture.WHISPER,
-                SherpaModelArchitecture.SENSE_VOICE
+                SherpaModelArchitecture.SENSE_VOICE,
+                SherpaModelArchitecture.DOLPHIN_CTC
             )
 
             while (!shouldStop.get() && currentCoroutineContext().isActive) {
@@ -338,11 +367,12 @@ class LocalSherpaOnnxSpeechEngine {
         modelDirPath: String,
         spec: SpeechModelSpec,
         pcm16k: ShortArray,
-        sourceLabel: String
+        sourceLabel: String,
+        languageOverride: String = SpeechLanguageCatalog.AUTO
     ): Flow<TranscriptionEvent> = flow {
         emit(TranscriptionEvent.Preparing)
         val recognizer = try {
-            loadOrReuseRecognizer(modelDirPath, spec)
+            loadOrReuseRecognizer(modelDirPath, spec, languageOverride)
         } catch (t: Throwable) {
             Log.e(TAG, "Failed initializing Sherpa-ONNX model ${spec.id}", t)
             emit(TranscriptionEvent.Error("Could not load ${spec.displayName}: ${t.message}"))
@@ -400,8 +430,25 @@ class LocalSherpaOnnxSpeechEngine {
 
     private fun sanitizeTranscript(raw: String): String {
         return SPECIAL_TOKEN_REGEX.replace(raw, " ")
+            .let { DOLPHIN_TAG_REGEX.replace(it, " ") }
             .replace(MULTI_SPACE_REGEX, " ")
             .trim()
+    }
+
+    private fun resolveRequestedLanguage(
+        spec: SpeechModelSpec,
+        languageOverride: String
+    ): String {
+        val cleanOverride = languageOverride.substringBefore('-').trim().lowercase()
+        if (cleanOverride.isNotEmpty() && cleanOverride != SpeechLanguageCatalog.AUTO) {
+            return cleanOverride
+        }
+        val specCode = spec.shortLangCode()
+        return if (specCode.isBlank() || specCode == SpeechLanguageCatalog.AUTO) {
+            ""
+        } else {
+            specCode
+        }
     }
 
     private fun toFloatSamples(chunks: List<ShortArray>, total: Int): FloatArray {
@@ -451,6 +498,11 @@ class LocalSherpaOnnxSpeechEngine {
     companion object {
         private const val TAG = "LocalSherpaOnnxEngine"
         private val SPECIAL_TOKEN_REGEX = Regex("<\\|[^|>]+\\|>")
+        private val DOLPHIN_TAG_REGEX = Regex("<[a-zA-Z]{2,4}(?:-[a-zA-Z]{2,4})?>")
         private val MULTI_SPACE_REGEX = Regex("\\s+")
+        private val COHERE_SUPPORTED_LANGS = setOf(
+            "ar", "de", "el", "en", "es", "fr", "it", "ja", "ko", "nl", "pl", "pt", "vi", "zh"
+        )
+        private val SENSE_VOICE_SUPPORTED_LANGS = setOf("zh", "en", "ja", "ko", "yue")
     }
 }

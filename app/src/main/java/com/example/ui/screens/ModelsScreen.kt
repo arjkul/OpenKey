@@ -60,6 +60,7 @@ import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.data.local.DownloadedModelEntity
 import com.example.data.model.SpeechEngineType
+import com.example.data.model.SpeechLanguageCatalog
 import com.example.data.model.SpeechModelCatalog
 import com.example.data.model.SpeechModelSpec
 import com.example.speech.AiCoreCapabilityStatus
@@ -71,6 +72,7 @@ import java.util.Locale
 @Composable
 fun ModelsScreen(
     activeModelId: String,
+    speechLanguageCode: String = SpeechLanguageCatalog.AUTO,
     aiCoreState: AiCoreCapabilitiesUiState,
     downloadedModels: Map<String, DownloadedModelEntity>,
     customImportedModels: List<SpeechModelSpec>,
@@ -78,6 +80,7 @@ fun ModelsScreen(
     hfImportState: HuggingFaceImportUiState,
     onRefreshAiCore: () -> Unit,
     onSelectModel: (String) -> Unit,
+    onSelectSpeechLanguage: (String) -> Unit = {},
     onDownloadAiCoreSpeech: (Boolean) -> Unit,
     onDownloadAiCoreProofreader: () -> Unit,
     onDownloadAiCoreRewriter: () -> Unit,
@@ -119,9 +122,10 @@ fun ModelsScreen(
     if (showHfImportDialog) {
         HuggingFaceImportDialog(
             isResolving = hfImportState.isResolving,
+            initialLanguageCode = speechLanguageCode,
             onDismiss = { showHfImportDialog = false },
-            onConfirm = { repoInput ->
-                onImportHuggingFaceRepo(repoInput, "en-US")
+            onConfirm = { repoInput, selectedLang ->
+                onImportHuggingFaceRepo(repoInput, selectedLang)
                 showHfImportDialog = false
             }
         )
@@ -151,7 +155,7 @@ fun ModelsScreen(
                             color = MaterialTheme.colorScheme.onSurface
                         )
                         Text(
-                            text = "Download Cohere Transcribe, Parakeet, Moonshine, Whisper, SenseVoice, or Vosk locally — or use Google AI Core.",
+                            text = "Download Dolphin (40 Indic/Asian langs), Whisper Multilingual (99 langs incl. Hindi), Cohere, Parakeet, Moonshine, SenseVoice, or Vosk locally.",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -259,6 +263,13 @@ fun ModelsScreen(
             }
 
             item {
+                DictationLanguageSelectorCard(
+                    selectedLanguageCode = speechLanguageCode,
+                    onSelectLanguage = onSelectSpeechLanguage
+                )
+            }
+
+            item {
                 Surface(
                     shape = MaterialTheme.shapes.medium,
                     color = MaterialTheme.colorScheme.surfaceContainerLow,
@@ -278,7 +289,7 @@ fun ModelsScreen(
                                 color = MaterialTheme.colorScheme.onSurface
                             )
                             Text(
-                                text = "Paste any Sherpa-ONNX Hugging Face repo (Cohere, Parakeet, Whisper, Moonshine, SenseVoice).",
+                                text = "Paste any Sherpa-ONNX Hugging Face repo (Dolphin, Whisper, Cohere, Parakeet, Moonshine, SenseVoice).",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -449,17 +460,99 @@ fun ModelsScreen(
 }
 
 @Composable
+private fun DictationLanguageSelectorCard(
+    selectedLanguageCode: String,
+    onSelectLanguage: (String) -> Unit
+) {
+    Surface(
+        shape = MaterialTheme.shapes.medium,
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f))
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 14.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Text(
+                    text = "Dictation Language",
+                    style = MaterialTheme.typography.titleSmall,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                Text(
+                    text = SpeechLanguageCatalog.findByCode(selectedLanguageCode).displayName,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.primary
+                )
+            }
+            Text(
+                text = "Used by multilingual Whisper, Cohere, SenseVoice, and device fallback. Dolphin auto-detects; Vosk models are per-language.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                SpeechLanguageCatalog.options.forEach { option ->
+                    val selected = option.code == selectedLanguageCode
+                    Surface(
+                        modifier = Modifier
+                            .testTag("lang_chip_${option.code}")
+                            .clip(RoundedCornerShape(16.dp))
+                            .clickable { onSelectLanguage(option.code) },
+                        shape = RoundedCornerShape(16.dp),
+                        color = if (selected) {
+                            MaterialTheme.colorScheme.primaryContainer
+                        } else {
+                            MaterialTheme.colorScheme.surfaceContainerHigh
+                        },
+                        border = BorderStroke(
+                            1.dp,
+                            if (selected) MaterialTheme.colorScheme.primary
+                            else MaterialTheme.colorScheme.outlineVariant
+                        )
+                    ) {
+                        Text(
+                            text = option.displayName,
+                            style = MaterialTheme.typography.labelMedium,
+                            color = if (selected) {
+                                MaterialTheme.colorScheme.onPrimaryContainer
+                            } else {
+                                MaterialTheme.colorScheme.onSurface
+                            },
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
 private fun HuggingFaceImportDialog(
     isResolving: Boolean,
+    initialLanguageCode: String = SpeechLanguageCatalog.AUTO,
     onDismiss: () -> Unit,
-    onConfirm: (String) -> Unit
+    onConfirm: (String, String) -> Unit
 ) {
     var repoText by remember { mutableStateOf("") }
+    var selectedLangCode by remember(initialLanguageCode) { mutableStateOf(initialLanguageCode) }
     val presets = listOf(
+        "Dolphin 40-Lang" to "csukuangfj/sherpa-onnx-dolphin-base-ctc-multi-lang-int8-2025-04-02",
+        "Whisper Base Multi" to "csukuangfj/sherpa-onnx-whisper-base",
+        "Whisper Small Multi" to "csukuangfj/sherpa-onnx-whisper-small",
         "Cohere 14-Lang" to "csukuangfj2/sherpa-onnx-cohere-transcribe-14-lang-int8-2026-04-01",
-        "Whisper Base EN" to "csukuangfj/sherpa-onnx-whisper-base.en",
-        "Parakeet v2 EN" to "csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-v2-int8",
-        "Moonshine Base EN" to "csukuangfj/sherpa-onnx-moonshine-base-en-int8"
+        "Parakeet v2 EN" to "csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-v2-int8"
     )
 
     AlertDialog(
@@ -486,6 +579,48 @@ private fun HuggingFaceImportDialog(
                         .fillMaxWidth()
                         .testTag("hf_repo_input")
                 )
+                Text(
+                    text = "DEFAULT LANGUAGE",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    SpeechLanguageCatalog.options.forEach { option ->
+                        val selected = option.code == selectedLangCode
+                        Surface(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(14.dp))
+                                .clickable { selectedLangCode = option.code },
+                            shape = RoundedCornerShape(14.dp),
+                            color = if (selected) {
+                                MaterialTheme.colorScheme.primaryContainer
+                            } else {
+                                MaterialTheme.colorScheme.surfaceContainerHigh
+                            },
+                            border = BorderStroke(
+                                1.dp,
+                                if (selected) MaterialTheme.colorScheme.primary
+                                else MaterialTheme.colorScheme.outlineVariant
+                            )
+                        ) {
+                            Text(
+                                text = option.displayName,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = if (selected) {
+                                    MaterialTheme.colorScheme.onPrimaryContainer
+                                } else {
+                                    MaterialTheme.colorScheme.onSurface
+                                },
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp)
+                            )
+                        }
+                    }
+                }
                 Text(
                     text = "QUICK PRESETS",
                     style = MaterialTheme.typography.labelSmall,
@@ -519,7 +654,7 @@ private fun HuggingFaceImportDialog(
         },
         confirmButton = {
             Button(
-                onClick = { onConfirm(repoText) },
+                onClick = { onConfirm(repoText, selectedLangCode) },
                 enabled = repoText.isNotBlank() && !isResolving,
                 modifier = Modifier.testTag("hf_import_confirm_button")
             ) {

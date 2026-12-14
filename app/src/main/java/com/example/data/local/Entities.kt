@@ -4,6 +4,7 @@ import androidx.room.Entity
 import androidx.room.PrimaryKey
 import com.example.data.model.SherpaModelArchitecture
 import com.example.data.model.SpeechEngineType
+import com.example.data.model.SpeechLanguageCatalog
 import com.example.data.model.SpeechModelSpec
 
 @Entity(tableName = "transcription_entries")
@@ -30,7 +31,7 @@ data class DownloadedModelEntity(
     val engineType: String? = null,
     val sherpaArchitecture: String? = null,
     val huggingFaceRepo: String? = null,
-    val languageCode: String = "en-US"
+    val languageCode: String = SpeechLanguageCatalog.AUTO
 ) {
     fun toCustomModelSpecOrNull(): SpeechModelSpec? {
         if (huggingFaceRepo.isNullOrBlank() || displayName.isNullOrBlank()) return null
@@ -47,7 +48,7 @@ data class DownloadedModelEntity(
             subtitle = "Imported from Hugging Face · $huggingFaceRepo",
             engineType = engine,
             languageCode = languageCode,
-            languageLabel = languageCode.uppercase(),
+            languageLabel = SpeechLanguageCatalog.findByCode(languageCode).displayName,
             sizeMb = (sizeBytes / (1024L * 1024L)).toInt().coerceAtLeast(1),
             sherpaArchitecture = arch,
             huggingFaceRepo = huggingFaceRepo
