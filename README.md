@@ -39,6 +39,8 @@ OpenKey brings that idea to Android as a real system keyboard (an IME):
 
 **The keyboard opens in the right mode.** A small decision model reads the field type Android reports and picks the surface: voice in a message box, QWERTY in an address bar or search field, number pad for phone and PIN fields. Simplicity drove this, not privacy theory. When it guesses wrong, the button at the top left switches surfaces.
 
+**QWERTY still has to feel like a real keyboard.** Even on a voice-first IME, you fall back to typing every day. Swipe-to-type runs locally in plain Kotlin against a built-in English lexicon plus your personal dictionary, with a live trail and tappable word suggestions. The action key shows **Enter** instead of **Done**, holding Backspace keeps deleting continuously until you lift your finger, and long-pressing the spacebar pops open Android's keyboard switcher menu.
+
 **Google AI Core stays.** Everything else is local and your choice. AI Core is Google's and fixed, and its proofreading and tone features will not work on non-Pixel phones. They stay because Polish gets used on real email every day. Feedback will decide which features become optional on which phones.
 
 **Built fast, on purpose.** OpenKey was a real test of Gemini Neon. It almost one-shotted the app: a couple of hours from start to a working keyboard in daily use. The Android simulator cannot use the desktop microphone, so model testing ran through WAV file playback in the simulator. Expect rough edges. Bug reports and pull requests are welcome.
