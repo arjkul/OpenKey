@@ -36,6 +36,7 @@ data class DictationUiState(
     val elapsedMs: Long = 0L,
     val infoNotice: String? = null,
     val errorMessage: String? = null,
+    val lastRawText: String? = null,
     val lastCommittedText: String? = null,
     val lastCommittedLength: Int = 0,
     val lastCommittedEntryId: Long? = null,
@@ -328,11 +329,37 @@ class DictationSessionController(
         target.onDeletePreviousSpan(len)
         _uiState.update {
             it.copy(
+                lastRawText = null,
                 lastCommittedText = null,
                 lastCommittedLength = 0,
                 lastCommittedEntryId = null,
                 infoNotice = "Undid last dictation"
             )
+        }
+    }
+
+    fun revertLastToRaw() {
+        val state = _uiState.value
+        val rawText = state.lastRawText?.takeIf { it.isNotBlank() } ?: return
+        val previousLength = state.lastCommittedLength
+        if (previousLength <= 0 || rawText == state.lastCommittedText) return
+        val entryId = state.lastCommittedEntryId
+
+        scope.launch {
+            val prefs = repository.preferencesFlow.first()
+            val payload = if (prefs.autoSpaceAfterCommit) "$rawText " else rawText
+            target.onReplacePreviousSpan(previousLength, payload)
+            if (entryId != null) {
+                repository.updateTranscriptionText(entryId, rawText, TextPolishTransform.NONE)
+            }
+            _uiState.update {
+                it.copy(
+                    lastCommittedText = rawText,
+                    lastCommittedLength = payload.length,
+                    lastAppliedTransform = TextPolishTransform.NONE,
+                    infoNotice = "Reverted to raw transcript"
+                )
+            }
         }
     }
 
@@ -343,6 +370,11 @@ class DictationSessionController(
 
         scope.launch {
             val prefs = repository.preferencesFlow.first()
+            val protectedTerms = repository.getEnabledDictionaryRules()
+                .map { it.replacementText.trim() }
+                .filter { it.isNotBlank() }
+                .distinct()
+
             _uiState.update {
                 it.copy(
                     status = DictationStatus.POLISHING,
@@ -351,7 +383,12 @@ class DictationSessionController(
                 )
             }
             val result = if (transform == TextPolishTransform.PROOFREAD) {
-                aiCorePolishService.proofread(sourceText)
+                aiCorePolishService.postProcessMinimal(
+                    input = sourceText,
+                    speechLanguageCode = prefs.speechLanguageCode,
+                    strictness = prefs.postProcessingStrictness,
+                    protectedTerms = protectedTerms
+                )
             } else {
                 aiCorePolishService.rewrite(sourceText, transform)
             }
@@ -359,19 +396,21 @@ class DictationSessionController(
             when (result) {
                 is PolishResult.Success -> {
                     val committedPayload = if (prefs.autoSpaceAfterCommit) "${result.text} " else result.text
-                    if (previousLength > 0) {
+                    if (previousLength > 0 && result.text != sourceText) {
                         target.onReplacePreviousSpan(previousLength, committedPayload)
                     }
-                    if (entryId != null) {
+                    if (entryId != null && result.text != sourceText) {
                         repository.updateTranscriptionText(entryId, result.text, transform)
                     }
+                    val notice = result.diffSummary?.let { "AI Core · $it" }
+                        ?: "Applied AI Core ${transform.label}"
                     _uiState.update {
                         it.copy(
                             status = DictationStatus.IDLE,
                             lastCommittedText = result.text,
-                            lastCommittedLength = committedPayload.length,
-                            lastAppliedTransform = transform,
-                            infoNotice = "Applied AI Core ${transform.label}"
+                            lastCommittedLength = if (result.text != sourceText) committedPayload.length else previousLength,
+                            lastAppliedTransform = if (result.text != sourceText) transform else it.lastAppliedTransform,
+                            infoNotice = notice
                         )
                     }
                 }
@@ -396,6 +435,7 @@ class DictationSessionController(
     fun clearLastCommitted() {
         _uiState.update {
             it.copy(
+                lastRawText = null,
                 lastCommittedText = null,
                 lastCommittedLength = 0,
                 lastCommittedEntryId = null
@@ -463,10 +503,12 @@ class DictationSessionController(
                 isHandsFreeLocked = false,
                 partialText = "",
                 amplitudeLevel = 0f,
+                lastRawText = polished.rawText,
                 lastCommittedText = finalClean,
                 lastCommittedLength = payload.length,
                 lastCommittedEntryId = entryId,
-                lastAppliedTransform = polished.transform
+                lastAppliedTransform = polished.transform,
+                infoNotice = polished.postProcessNotice
             )
         }
     }

@@ -289,6 +289,7 @@ class HandyKeyInputMethodService :
                             onBackspace = { handleBackspace() },
                             onEnter = { handleEnter() },
                             onUndoDictation = { dictationController.undoLastDictation() },
+                            onRevertToRaw = { dictationController.revertLastToRaw() },
                             onApplyPolish = { transform -> dictationController.applyPolishTransform(transform) },
                             onNextIme = {
                                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
@@ -340,6 +341,7 @@ class HandyKeyInputMethodService :
                             onBackspace = { handleBackspace() },
                             onEnter = { handleEnter() },
                             onUndoDictation = { dictationController.undoLastDictation() },
+                            onRevertToRaw = { dictationController.revertLastToRaw() },
                             onApplyPolish = { transform -> dictationController.applyPolishTransform(transform) },
                             onPasteHistoryEntry = { entry ->
                                 val payload = if (prefs.autoSpaceAfterCommit) "${entry.finalText} " else entry.finalText

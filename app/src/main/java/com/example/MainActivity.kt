@@ -316,6 +316,7 @@ private fun HandyKeyCompanionShell(
                         onBackspace = viewModel::backspaceScratchpad,
                         onEnter = { viewModel.appendScratchpadChar("\n") },
                         onUndoDictation = { viewModel.scratchpadDictationController.undoLastDictation() },
+                        onRevertToRaw = { viewModel.scratchpadDictationController.revertLastToRaw() },
                         onApplyPolish = { viewModel.scratchpadDictationController.applyPolishTransform(it) },
                         onPasteHistory = viewModel::pasteHistoryToScratchpad,
                         onDismissBanner = { viewModel.scratchpadDictationController.dismissBanner() },
@@ -365,6 +366,7 @@ private fun HandyKeyCompanionShell(
                         onDeleteTranscription = viewModel::deleteTranscription,
                         onClearAllHistory = viewModel::clearHistory,
                         onPolishTranscription = viewModel::polishHistoryEntry,
+                        onRevertToRaw = viewModel::revertHistoryEntryToRaw,
                         onAddDictionaryRule = viewModel::addDictionaryRule,
                         onToggleDictionaryRule = viewModel::toggleDictionaryRule,
                         onDeleteDictionaryRule = viewModel::deleteDictionaryRule,
@@ -373,6 +375,7 @@ private fun HandyKeyCompanionShell(
 
                     StudioDestination.SETTINGS -> SettingsScreen(
                         preferences = preferences,
+                        aiCoreState = aiCoreState,
                         onSetThemeMode = viewModel::setThemeMode,
                         onSetDynamicColor = viewModel::setDynamicColorEnabled,
                         onSetTriggerMode = viewModel::setTriggerMode,
@@ -380,6 +383,8 @@ private fun HandyKeyCompanionShell(
                         onSetFloatingMicWidget = viewModel::setFloatingMicWidgetEnabled,
                         onSetRemoveFillerWords = viewModel::setRemoveFillerWords,
                         onSetAutoProofread = viewModel::setAutoProofread,
+                        onSetPostProcessingStrictness = viewModel::setPostProcessingStrictness,
+                        onDownloadAiCoreProofreader = viewModel::downloadAiCoreProofreader,
                         onSetLivePartialComposing = viewModel::setLivePartialComposing,
                         onSetAutoSpace = viewModel::setAutoSpace,
                         onSetHapticFeedback = viewModel::setHapticFeedback,

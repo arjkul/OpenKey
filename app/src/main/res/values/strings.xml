@@ -60,6 +60,7 @@
     <string name="kb_mic_permission_needed">Microphone access needed — open OpenKey Studio to allow</string>
     <string name="kb_model_missing">Selected local model is not downloaded yet</string>
     <string name="kb_undo_dictation">Undo</string>
+    <string name="kb_use_raw">Raw</string>
     <string name="kb_proofread">Proofread</string>
     <string name="kb_tone_shorten">Shorten</string>
     <string name="kb_tone_professional">Formal</string>

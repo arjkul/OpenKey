@@ -92,6 +92,32 @@ enum class TextPolishTransform(val label: String) {
     ELABORATE("Expand")
 }
 
+enum class PostProcessingStrictness(
+    val label: String,
+    val description: String,
+    val maxWordEditRatio: Double,
+    val maxShortUtteranceWordEdits: Int,
+    val minLengthRatio: Double,
+    val maxLengthRatio: Double
+) {
+    STRICT(
+        label = "Minimal",
+        description = "Punctuation, casing & obvious speech typos only — preserves your exact wording.",
+        maxWordEditRatio = 0.22,
+        maxShortUtteranceWordEdits = 1,
+        minLengthRatio = 0.80,
+        maxLengthRatio = 1.22
+    ),
+    BALANCED(
+        label = "Light Polish",
+        description = "Allows minor grammar smoothing while blocking rewrites or dropped ideas.",
+        maxWordEditRatio = 0.38,
+        maxShortUtteranceWordEdits = 2,
+        minLengthRatio = 0.72,
+        maxLengthRatio = 1.32
+    )
+}
+
 enum class DictionaryRuleType(val label: String) {
     WORD_CORRECTION("Word Fix"),
     VOICE_SNIPPET("Voice Snippet")

@@ -8,7 +8,8 @@ import com.example.data.repository.HandyKeyRepository
 data class PolishedTranscript(
     val rawText: String,
     val finalText: String,
-    val transform: TextPolishTransform
+    val transform: TextPolishTransform,
+    val postProcessNotice: String? = null
 )
 
 class LocalTranscriptPolishPipeline(
@@ -27,6 +28,7 @@ class LocalTranscriptPolishPipeline(
         val rules = repository.getEnabledDictionaryRules()
         var current = trimmedRaw
         var appliedTransform = TextPolishTransform.NONE
+        var postProcessNotice: String? = null
 
         if (preferences.removeFillerWords) {
             val cleaned = cleanSpeechDisfluencies(current)
@@ -55,10 +57,28 @@ class LocalTranscriptPolishPipeline(
         }
 
         if (preferences.autoProofreadWithAiCore) {
-            when (val proofreadResult = aiCorePolishService.proofread(current)) {
+            val protectedTerms = rules
+                .filter { it.isEnabled && it.replacementText.isNotBlank() }
+                .map { it.replacementText.trim() }
+                .distinct()
+
+            when (
+                val proofreadResult = aiCorePolishService.postProcessMinimal(
+                    input = current,
+                    speechLanguageCode = preferences.speechLanguageCode,
+                    strictness = preferences.postProcessingStrictness,
+                    protectedTerms = protectedTerms
+                )
+            ) {
                 is PolishResult.Success -> {
-                    current = proofreadResult.text
-                    appliedTransform = TextPolishTransform.PROOFREAD
+                    val didChange = proofreadResult.text != current
+                    if (didChange) {
+                        current = proofreadResult.text
+                        appliedTransform = TextPolishTransform.PROOFREAD
+                        postProcessNotice = proofreadResult.diffSummary?.let { "AI Core · $it" }
+                    } else if (proofreadResult.wasGuardrailFallback) {
+                        postProcessNotice = proofreadResult.diffSummary
+                    }
                 }
                 is PolishResult.Unavailable -> Unit
             }
@@ -67,7 +87,8 @@ class LocalTranscriptPolishPipeline(
         return PolishedTranscript(
             rawText = trimmedRaw,
             finalText = current,
-            transform = appliedTransform
+            transform = appliedTransform,
+            postProcessNotice = postProcessNotice
         )
     }
 

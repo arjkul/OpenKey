@@ -39,7 +39,7 @@ OpenKey brings that idea to Android as a real system keyboard (an IME):
 
 **QWERTY still has to feel like a real keyboard.** Even on a voice-first IME, you fall back to typing every day. Swipe-to-type runs locally in plain Kotlin against a built-in English lexicon plus your personal dictionary, with a live trail and tappable word suggestions. The action key shows **Enter** instead of **Done**, holding Backspace keeps deleting continuously until you lift your finger, and long-pressing the spacebar pops open Android's keyboard switcher menu.
 
-**Google AI Core stays.** Everything else is local and your choice. AI Core is Google's and fixed, and its proofreading and tone features will not work on non-Pixel phones. They stay because Polish gets used on real email every day. Feedback will decide which features become optional on which phones.
+**Google AI Core stays — with Handy-style minimal-diff post-processing.** Everything else is local and your choice. AI Core is Google's and fixed, and its proofreading and tone features will not work on non-Pixel phones. When AI Core Post-Processing is enabled, OpenKey runs each transcript through Gemini Nano Proofreader (`InputType.VOICE`) behind a strict minimal-diff guardrail (`MinimalDiffPostProcessor`): punctuation, casing, and obvious speech typos get cleaned up, while your wording, numbers, and Personal Dictionary terms stay intact. If AI Core ever edits too broadly—or you're dictating in an unsupported script like Hindi—it falls back to the faithful original, and you can revert to the raw transcript in one tap.
 
 **Built fast, on purpose.** OpenKey was a real test of Gemini Neon. It almost one-shotted the app: a couple of hours from start to a working keyboard in daily use. The Android simulator cannot use the desktop microphone, so model testing ran through WAV file playback in the simulator. Expect rough edges. Bug reports and pull requests are welcome.
 
@@ -48,7 +48,7 @@ OpenKey brings that idea to Android as a real system keyboard (an IME):
 - 🎙️ **Voice-first keyboard.** Use tap-to-toggle, or hold-to-talk with a hands-free lock. Words can stream into the field as you speak.
 - 🧠 **Smart Auto keyboard surface.** The mic opens in chat and reply boxes, QWERTY in address bars, search, email and password fields, and a number pad for calculators, PINs and phone numbers. You can also set the keyboard to always open on voice or always on QWERTY.
 - 📦 **Model manager.** Download, switch and delete models in the app, or import any Sherpa-ONNX model repo from Hugging Face (`owner/repo`).
-- ✨ **On-device polish (optional).** Filler-word and stutter removal, plus Proofread, Shorten, Formal, Friendly and Expand rewrites through Google AI Core (Gemini Nano) on phones that support it.
+- ✨ **Handy-style on-device post-processing (optional).** Local filler-word removal plus minimal-diff Google AI Core (Gemini Nano) post-processing with *Minimal* / *Light Polish* strictness guardrails, 1-tap **Raw** revert right after dictating, and optional tone rewrites.
 - 🗂️ **Vault.** Your transcription history is stored locally and can be searched. You can also add a personal dictionary for names and jargon, and voice snippets such as *"my email"*.
 - 🧪 **Studio scratchpad.** Test any model with a sample clip, a TTS voice or your own `.wav` file. You can also see which keyboard the decision model would pick for a message box, an address bar, a calculator or a search box.
 

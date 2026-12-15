@@ -21,6 +21,7 @@ import com.example.data.model.DefaultKeyboardView
 import com.example.data.model.DictationTriggerMode
 import com.example.data.model.DictionaryRuleType
 import com.example.data.model.KeyboardPanelMode
+import com.example.data.model.PostProcessingStrictness
 import com.example.data.model.SpeechLanguageCatalog
 import com.example.data.model.SpeechModelCatalog
 import com.example.data.model.SpeechModelSpec
@@ -665,20 +666,42 @@ class HandyKeyViewModel(application: Application) : AndroidViewModel(application
     fun polishHistoryEntry(entry: TranscriptionEntryEntity, transform: TextPolishTransform) {
         viewModelScope.launch {
             _vaultStatusBanner.value = "Running AI Core ${transform.label}…"
+            val prefs = preferences.value
+            val protectedTerms = repository.getEnabledDictionaryRules()
+                .map { it.replacementText.trim() }
+                .filter { it.isNotBlank() }
+                .distinct()
+
             val result = if (transform == TextPolishTransform.PROOFREAD) {
-                container.aiCoreTextPolishService.proofread(entry.finalText)
+                container.aiCoreTextPolishService.postProcessMinimal(
+                    input = entry.finalText,
+                    speechLanguageCode = prefs.speechLanguageCode,
+                    strictness = prefs.postProcessingStrictness,
+                    protectedTerms = protectedTerms
+                )
             } else {
                 container.aiCoreTextPolishService.rewrite(entry.finalText, transform)
             }
             when (result) {
                 is PolishResult.Success -> {
-                    repository.updateTranscriptionText(entry.id, result.text, transform)
-                    _vaultStatusBanner.value = "Updated with AI Core ${transform.label}"
+                    if (result.text != entry.finalText) {
+                        repository.updateTranscriptionText(entry.id, result.text, transform)
+                    }
+                    _vaultStatusBanner.value = result.diffSummary?.let { "AI Core · $it" }
+                        ?: "Updated with AI Core ${transform.label}"
                 }
                 is PolishResult.Unavailable -> {
                     _vaultStatusBanner.value = result.reason
                 }
             }
+        }
+    }
+
+    fun revertHistoryEntryToRaw(entry: TranscriptionEntryEntity) {
+        if (entry.rawText.isBlank() || entry.rawText == entry.finalText) return
+        viewModelScope.launch {
+            repository.updateTranscriptionText(entry.id, entry.rawText, TextPolishTransform.NONE)
+            _vaultStatusBanner.value = "Restored original raw transcript"
         }
     }
 
@@ -754,6 +777,10 @@ class HandyKeyViewModel(application: Application) : AndroidViewModel(application
 
     fun setAutoProofread(enabled: Boolean) {
         viewModelScope.launch { repository.preferences.setAutoProofreadWithAiCore(enabled) }
+    }
+
+    fun setPostProcessingStrictness(strictness: PostProcessingStrictness) {
+        viewModelScope.launch { repository.preferences.setPostProcessingStrictness(strictness) }
     }
 
     fun setLivePartialComposing(enabled: Boolean) {

@@ -2,6 +2,8 @@ package com.example.speech
 
 import android.content.Context
 import android.util.Log
+import com.example.data.model.PostProcessingStrictness
+import com.example.data.model.SpeechLanguageCatalog
 import com.example.data.model.TextPolishTransform
 import com.google.mlkit.genai.common.DownloadCallback
 import com.google.mlkit.genai.common.GenAiException
@@ -22,16 +24,32 @@ import kotlinx.coroutines.guava.await
 import kotlinx.coroutines.withContext
 
 sealed interface PolishResult {
-    data class Success(val text: String, val transform: TextPolishTransform) : PolishResult
+    data class Success(
+        val text: String,
+        val transform: TextPolishTransform,
+        val diffSummary: String? = null,
+        val wasGuardrailFallback: Boolean = false
+    ) : PolishResult
+
     data class Unavailable(val reason: String) : PolishResult
 }
 
 class AiCoreTextPolishService(private val context: Context) {
 
-    private fun createProofreader(): Proofreader {
+    private fun mapToProofreaderLanguage(langCode: String): Int = when (langCode) {
+        "es" -> ProofreaderOptions.Language.SPANISH
+        "fr" -> ProofreaderOptions.Language.FRENCH
+        "de" -> ProofreaderOptions.Language.GERMAN
+        "it" -> ProofreaderOptions.Language.ITALIAN
+        "ja" -> ProofreaderOptions.Language.JAPANESE
+        "ko" -> ProofreaderOptions.Language.KOREAN
+        else -> ProofreaderOptions.Language.ENGLISH
+    }
+
+    private fun createProofreader(language: Int = ProofreaderOptions.Language.ENGLISH): Proofreader {
         val options = ProofreaderOptions.builder(context)
             .setInputType(ProofreaderOptions.InputType.VOICE)
-            .setLanguage(ProofreaderOptions.Language.ENGLISH)
+            .setLanguage(language)
             .build()
         return Proofreading.getClient(options)
     }
@@ -144,36 +162,79 @@ class AiCoreTextPolishService(private val context: Context) {
         }
     }.flowOn(Dispatchers.IO)
 
-    suspend fun proofread(input: String): PolishResult = withContext(Dispatchers.IO) {
-        if (input.isBlank()) return@withContext PolishResult.Unavailable("Nothing to proofread")
+    /**
+     * Handy-style minimal-diff on-device post-processing via Android AI Core Proofreader
+     * (`InputType.VOICE`). Evaluates all ranked candidates through [MinimalDiffPostProcessor]
+     * so punctuation, capitalization, and clear speech typos are fixed while the speaker's
+     * wording, numbers, and custom dictionary terms stay intact.
+     */
+    suspend fun postProcessMinimal(
+        input: String,
+        speechLanguageCode: String = SpeechLanguageCatalog.AUTO,
+        strictness: PostProcessingStrictness = PostProcessingStrictness.STRICT,
+        protectedTerms: List<String> = emptyList()
+    ): PolishResult = withContext(Dispatchers.IO) {
+        val trimmed = input.trim()
+        if (trimmed.isBlank()) return@withContext PolishResult.Unavailable("Nothing to proofread")
+
+        val resolvedLangCode = MinimalDiffPostProcessor.resolveSupportedProofreaderLangCode(
+            text = trimmed,
+            speechLanguageCode = speechLanguageCode
+        ) ?: return@withContext PolishResult.Unavailable(
+            "AI Core Post-Processing skipped for this script (original transcript kept)."
+        )
+
         var client: Proofreader? = null
         try {
-            client = createProofreader()
+            client = createProofreader(mapToProofreaderLanguage(resolvedLangCode))
             val status = AiCoreSpeechEngine.mapFeatureStatus(client.checkFeatureStatus().await())
             if (status != AiCoreCapabilityStatus.AVAILABLE) {
                 return@withContext PolishResult.Unavailable(
                     when (status) {
-                        AiCoreCapabilityStatus.DOWNLOADABLE -> "Download AI Core Proofreader in Models first."
+                        AiCoreCapabilityStatus.DOWNLOADABLE -> "Download AI Core Proofreader in Settings or Models first."
                         AiCoreCapabilityStatus.DOWNLOADING -> "AI Core Proofreader is still downloading."
-                        else -> "AI Core Proofreading requires a Gemini Nano supported device."
+                        else -> "AI Core Post-Processing requires a Gemini Nano supported device."
                     }
                 )
             }
-            val request = ProofreadingRequest.builder(input).build()
+            val request = ProofreadingRequest.builder(trimmed).build()
             val result = client.runInference(request).await()
-            val best = result.results.firstOrNull()?.text?.trim()
-            if (!best.isNullOrBlank()) {
-                PolishResult.Success(best, TextPolishTransform.PROOFREAD)
-            } else {
-                PolishResult.Success(input, TextPolishTransform.PROOFREAD)
-            }
+            val candidates = result.results
+                .mapNotNull { it.text?.trim() }
+                .filter { it.isNotBlank() }
+
+            val evaluation = MinimalDiffPostProcessor.selectBestMinimalCandidate(
+                source = trimmed,
+                candidates = candidates,
+                strictness = strictness,
+                protectedTerms = protectedTerms
+            )
+
+            PolishResult.Success(
+                text = evaluation.finalText,
+                transform = TextPolishTransform.PROOFREAD,
+                diffSummary = evaluation.diffSummary,
+                wasGuardrailFallback = evaluation.wasGuardrailFallback
+            )
         } catch (t: Throwable) {
-            Log.w(TAG, "Proofread inference failed: ${t.message}")
+            Log.w(TAG, "Minimal-diff proofread inference failed: ${t.message}")
             PolishResult.Unavailable(t.message ?: "AI Core Proofreading unavailable")
         } finally {
             runCatching { client?.close() }
         }
     }
+
+    suspend fun proofread(
+        input: String,
+        speechLanguageCode: String = SpeechLanguageCatalog.AUTO,
+        strictness: PostProcessingStrictness = PostProcessingStrictness.STRICT,
+        protectedTerms: List<String> = emptyList()
+    ): PolishResult = postProcessMinimal(
+        input = input,
+        speechLanguageCode = speechLanguageCode,
+        strictness = strictness,
+        protectedTerms = protectedTerms
+    )
 
     suspend fun rewrite(input: String, transform: TextPolishTransform): PolishResult =
         withContext(Dispatchers.IO) {

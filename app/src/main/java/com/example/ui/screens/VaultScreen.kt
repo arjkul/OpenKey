@@ -82,6 +82,7 @@ fun VaultScreen(
     onDeleteTranscription: (Long) -> Unit,
     onClearAllHistory: () -> Unit,
     onPolishTranscription: (TranscriptionEntryEntity, TextPolishTransform) -> Unit,
+    onRevertToRaw: (TranscriptionEntryEntity) -> Unit = {},
     onAddDictionaryRule: (String, String, DictionaryRuleType) -> Unit,
     onToggleDictionaryRule: (DictionaryRuleEntity) -> Unit,
     onDeleteDictionaryRule: (Long) -> Unit,
@@ -235,7 +236,8 @@ fun VaultScreen(
                             },
                             onTogglePin = { onTogglePin(entry) },
                             onDelete = { onDeleteTranscription(entry.id) },
-                            onPolish = { transform -> onPolishTranscription(entry, transform) }
+                            onPolish = { transform -> onPolishTranscription(entry, transform) },
+                            onRevertToRaw = { onRevertToRaw(entry) }
                         )
                     }
                 }
@@ -366,7 +368,8 @@ private fun TranscriptionHistoryCard(
     onCopy: () -> Unit,
     onTogglePin: () -> Unit,
     onDelete: () -> Unit,
-    onPolish: (TextPolishTransform) -> Unit
+    onPolish: (TextPolishTransform) -> Unit,
+    onRevertToRaw: () -> Unit = {}
 ) {
     val dateLabel = remember(entry.createdAt) {
         SimpleDateFormat("MMM d · h:mm a", Locale.US).format(Date(entry.createdAt))
@@ -434,6 +437,31 @@ private fun TranscriptionHistoryCard(
                 color = MaterialTheme.colorScheme.onSurface
             )
 
+            if (entry.rawText.isNotBlank() && entry.rawText != entry.finalText) {
+                Surface(
+                    shape = RoundedCornerShape(10.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainerLowest,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
+                        verticalArrangement = Arrangement.spacedBy(2.dp)
+                    ) {
+                        Text(
+                            text = "ORIGINAL RAW",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Text(
+                            text = entry.rawText,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+            }
+
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -441,6 +469,9 @@ private fun TranscriptionHistoryCard(
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
+                if (entry.rawText.isNotBlank() && entry.rawText != entry.finalText) {
+                    PolishMiniAction(label = "Use Raw") { onRevertToRaw() }
+                }
                 PolishMiniAction(label = "Proofread") { onPolish(TextPolishTransform.PROOFREAD) }
                 PolishMiniAction(label = "Shorten") { onPolish(TextPolishTransform.SHORTEN) }
                 PolishMiniAction(label = "Formal") { onPolish(TextPolishTransform.PROFESSIONAL) }

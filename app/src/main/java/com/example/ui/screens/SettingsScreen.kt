@@ -2,6 +2,7 @@ package com.example.ui.screens
 
 import android.os.Build
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -15,9 +16,14 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Code
+import androidx.compose.material.icons.filled.AutoFixHigh
+import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -30,16 +36,23 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
+import com.example.R
 import com.example.data.model.AppThemeMode
 import com.example.data.model.DefaultKeyboardView
 import com.example.data.model.DictationTriggerMode
+import com.example.data.model.PostProcessingStrictness
 import com.example.data.preferences.KeyboardPreferences
+import com.example.speech.AiCoreCapabilityStatus
+import com.example.ui.AiCoreCapabilitiesUiState
 
 @Composable
 fun SettingsScreen(
     preferences: KeyboardPreferences,
+    aiCoreState: AiCoreCapabilitiesUiState = AiCoreCapabilitiesUiState(),
     onSetThemeMode: (AppThemeMode) -> Unit,
     onSetDynamicColor: (Boolean) -> Unit,
     onSetTriggerMode: (DictationTriggerMode) -> Unit,
@@ -47,6 +60,8 @@ fun SettingsScreen(
     onSetFloatingMicWidget: (Boolean) -> Unit,
     onSetRemoveFillerWords: (Boolean) -> Unit,
     onSetAutoProofread: (Boolean) -> Unit,
+    onSetPostProcessingStrictness: (PostProcessingStrictness) -> Unit = {},
+    onDownloadAiCoreProofreader: () -> Unit = {},
     onSetLivePartialComposing: (Boolean) -> Unit,
     onSetAutoSpace: (Boolean) -> Unit,
     onSetHapticFeedback: (Boolean) -> Unit,
@@ -69,6 +84,177 @@ fun SettingsScreen(
                     style = MaterialTheme.typography.headlineSmall,
                     color = MaterialTheme.colorScheme.onSurface
                 )
+            }
+
+            // Handy-Style On-Device Post-Processing via Android AI Core
+            item {
+                val proofStatus = aiCoreState.proofreader
+                val isDownloadingProofreader = "proofreader" in aiCoreState.downloadingKeys ||
+                    proofStatus == AiCoreCapabilityStatus.DOWNLOADING
+                val statusLabel = when {
+                    isDownloadingProofreader -> "Downloading…"
+                    proofStatus == AiCoreCapabilityStatus.AVAILABLE -> "AI Core Ready"
+                    proofStatus == AiCoreCapabilityStatus.DOWNLOADABLE -> "Downloadable"
+                    proofStatus == AiCoreCapabilityStatus.CHECKING -> "Checking…"
+                    else -> "Local Fallback"
+                }
+                val statusContainer = when {
+                    proofStatus == AiCoreCapabilityStatus.AVAILABLE -> MaterialTheme.colorScheme.secondaryContainer
+                    proofStatus == AiCoreCapabilityStatus.DOWNLOADABLE || isDownloadingProofreader ->
+                        MaterialTheme.colorScheme.tertiaryContainer
+                    else -> MaterialTheme.colorScheme.surfaceContainerHigh
+                }
+                val statusContent = when {
+                    proofStatus == AiCoreCapabilityStatus.AVAILABLE -> MaterialTheme.colorScheme.onSecondaryContainer
+                    proofStatus == AiCoreCapabilityStatus.DOWNLOADABLE || isDownloadingProofreader ->
+                        MaterialTheme.colorScheme.onTertiaryContainer
+                    else -> MaterialTheme.colorScheme.onSurfaceVariant
+                }
+
+                Surface(
+                    shape = MaterialTheme.shapes.large,
+                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+                ) {
+                    Column(
+                        modifier = Modifier.padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Filled.AutoFixHigh,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(19.dp)
+                                )
+                                Text(
+                                    text = "Post-Processing · AI Core",
+                                    style = MaterialTheme.typography.titleMedium,
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                            }
+                            Surface(
+                                shape = RoundedCornerShape(12.dp),
+                                color = statusContainer
+                            ) {
+                                Text(
+                                    text = statusLabel,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = statusContent,
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                                )
+                            }
+                        }
+
+                        SettingToggleRow(
+                            title = "AI Core Post-Processing",
+                            subtitle = "Automatically polish each transcript on-device via Gemini Nano Proofreader (punctuation, casing & speech typos) with a minimal-diff guardrail.",
+                            checked = preferences.autoProofreadWithAiCore,
+                            testTag = "toggle_auto_proofread",
+                            onCheckedChange = onSetAutoProofread
+                        )
+
+                        if (proofStatus == AiCoreCapabilityStatus.DOWNLOADABLE && !isDownloadingProofreader) {
+                            FilledTonalButton(
+                                onClick = onDownloadAiCoreProofreader,
+                                shape = RoundedCornerShape(12.dp),
+                                colors = ButtonDefaults.filledTonalButtonColors(
+                                    containerColor = MaterialTheme.colorScheme.primaryContainer,
+                                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer
+                                ),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .testTag("settings_download_proofreader_button")
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Filled.Download,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Spacer(Modifier.size(6.dp))
+                                Text("Download AI Core Proofreader")
+                            }
+                        } else if (isDownloadingProofreader) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(16.dp),
+                                    strokeWidth = 2.dp
+                                )
+                                Text(
+                                    text = aiCoreState.statusMessage ?: "Downloading AI Core Proofreader…",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text(
+                                text = "Edit Tolerance (Minimal-Diff Guard)",
+                                style = MaterialTheme.typography.titleSmall,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            Text(
+                                text = preferences.postProcessingStrictness.description,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+                                PostProcessingStrictness.entries.forEachIndexed { idx, strictness ->
+                                    SegmentedButton(
+                                        selected = preferences.postProcessingStrictness == strictness,
+                                        onClick = { onSetPostProcessingStrictness(strictness) },
+                                        shape = SegmentedButtonDefaults.itemShape(
+                                            idx,
+                                            PostProcessingStrictness.entries.size
+                                        ),
+                                        modifier = Modifier.testTag(
+                                            "setting_post_strictness_${strictness.name.lowercase()}"
+                                        )
+                                    ) {
+                                        Text(strictness.label, maxLines = 1)
+                                    }
+                                }
+                            }
+                            Surface(
+                                shape = MaterialTheme.shapes.medium,
+                                color = MaterialTheme.colorScheme.surfaceContainerLowest,
+                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f))
+                            ) {
+                                Text(
+                                    text = "Keeps numbers & Personal Dictionary terms intact, skips unsupported non-Latin scripts cleanly, and falls back to your original wording if AI Core edits too broadly. You can also tap \"Raw\" right after dictating.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp)
+                                )
+                            }
+                        }
+
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+
+                        SettingToggleRow(
+                            title = "Remove Filler Words & Stutters",
+                            subtitle = "Instantly strips \"um\", \"uh\", and repeated words locally before AI Core runs.",
+                            checked = preferences.removeFillerWords,
+                            testTag = "toggle_filler_cleanup",
+                            onCheckedChange = onSetRemoveFillerWords
+                        )
+                    }
+                }
             }
 
             // Appearance (Android Material You / Material Design 3)
@@ -259,7 +445,7 @@ fun SettingsScreen(
                 }
             }
 
-            // Cleanup & AI Core Polish Toggles
+            // Typing & Feedback Preferences
             item {
                 Surface(
                     shape = MaterialTheme.shapes.large,
@@ -267,22 +453,6 @@ fun SettingsScreen(
                     border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
                 ) {
                     Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)) {
-                        SettingToggleRow(
-                            title = "Remove Filler Words & Stutters",
-                            subtitle = "Instantly strips \"um\", \"uh\", and repeated words locally on every device.",
-                            checked = preferences.removeFillerWords,
-                            testTag = "toggle_filler_cleanup",
-                            onCheckedChange = onSetRemoveFillerWords
-                        )
-                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                        SettingToggleRow(
-                            title = "Auto-Proofread via Google AI Core",
-                            subtitle = "Automatically polish dictated text with on-device Gemini Nano when available.",
-                            checked = preferences.autoProofreadWithAiCore,
-                            testTag = "toggle_auto_proofread",
-                            onCheckedChange = onSetAutoProofread
-                        )
-                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                         SettingToggleRow(
                             title = "Live Partial Composing",
                             subtitle = "Stream words directly into the active text field while speaking.",
@@ -338,20 +508,28 @@ fun SettingsScreen(
                             )
                         }
                         Text(
-                            text = "Inspired by cjpais/Handy, OpenKey runs speech recognition and text cleanup completely on your phone using Android AI Core (ML Kit GenAI) and downloadable offline Hugging Face (Sherpa-ONNX) and Vosk models. Smart context routing inspects only Android's standard EditorInfo field metadata—with zero cloud sync and zero Accessibility Service overlays.",
+                            text = "Inspired by cjpais/Handy, OpenKey runs speech recognition and minimal-diff post-processing completely on your phone using Android AI Core (ML Kit GenAI) and downloadable offline Hugging Face (Sherpa-ONNX) and Vosk models. Smart context routing inspects only Android's standard EditorInfo field metadata—with zero cloud sync and zero Accessibility Service overlays.",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            Icon(
-                                imageVector = Icons.Filled.Code,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.size(15.dp)
-                            )
+                            Box(
+                                modifier = Modifier
+                                    .size(22.dp)
+                                    .clip(RoundedCornerShape(6.dp))
+                                    .background(MaterialTheme.colorScheme.primary),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    painter = painterResource(R.drawable.ic_openkey_mic),
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.onPrimary,
+                                    modifier = Modifier.size(14.dp)
+                                )
+                            }
                             Text(
                                 text = "OpenKey · Open-Source Android IME",
                                 style = MaterialTheme.typography.labelMedium,

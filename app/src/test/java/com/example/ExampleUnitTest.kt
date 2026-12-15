@@ -303,4 +303,107 @@ class ExampleUnitTest {
     assertEquals("hi", voskHindi.shortLangCode())
     assertEquals("HI", com.example.data.model.SpeechLanguageCatalog.findByCode("hi-IN").shortLabel)
   }
+
+  @Test
+  fun minimalDiffPostProcessorAcceptsPunctuationAndMinorTypos() {
+    val punctEval = com.example.speech.MinimalDiffPostProcessor.selectBestMinimalCandidate(
+      source = "i think we should meet tomorrow at 3 pm",
+      candidates = listOf("I think we should meet tomorrow at 3 PM."),
+      strictness = com.example.data.model.PostProcessingStrictness.STRICT
+    )
+    assertTrue(punctEval.acceptedAiEdit)
+    assertTrue(!punctEval.wasGuardrailFallback)
+    assertEquals("I think we should meet tomorrow at 3 PM.", punctEval.finalText)
+    assertEquals(0, punctEval.wordEdits)
+
+    val typoEval = com.example.speech.MinimalDiffPostProcessor.selectBestMinimalCandidate(
+      source = "Please check the wether forecast before we leave for the airport",
+      candidates = listOf("Please check the weather forecast before we leave for the airport."),
+      strictness = com.example.data.model.PostProcessingStrictness.STRICT
+    )
+    assertTrue(typoEval.acceptedAiEdit)
+    assertEquals("Please check the weather forecast before we leave for the airport.", typoEval.finalText)
+    assertEquals(1, typoEval.wordEdits)
+  }
+
+  @Test
+  fun minimalDiffPostProcessorRejectsOverRewritingAndSelectsBestCandidate() {
+    val source = "Can you send me the budget file before noon"
+    // Candidate 0 paraphrases heavily; Candidate 1 only adds punctuation
+    val eval = com.example.speech.MinimalDiffPostProcessor.selectBestMinimalCandidate(
+      source = source,
+      candidates = listOf(
+        "Would you kindly forward the financial spreadsheet prior to midday?",
+        "Can you send me the budget file before noon?"
+      ),
+      strictness = com.example.data.model.PostProcessingStrictness.STRICT
+    )
+    assertTrue(eval.acceptedAiEdit)
+    assertEquals("Can you send me the budget file before noon?", eval.finalText)
+
+    // When all candidates hallucinate or add boilerplate, fall back to original source
+    val fallbackEval = com.example.speech.MinimalDiffPostProcessor.selectBestMinimalCandidate(
+      source = source,
+      candidates = listOf(
+        "Here is the corrected text: Could you please share the complete financial report?",
+        "I would really appreciate it if you could send over the spreadsheet soon."
+      ),
+      strictness = com.example.data.model.PostProcessingStrictness.STRICT
+    )
+    assertTrue(!fallbackEval.acceptedAiEdit)
+    assertTrue(fallbackEval.wasGuardrailFallback)
+    assertEquals(source, fallbackEval.finalText)
+  }
+
+  @Test
+  fun minimalDiffPostProcessorProtectsNumbersDictionaryTermsAndUnsupportedScripts() {
+    // Rejects altered numbers
+    val numRejected = com.example.speech.MinimalDiffPostProcessor.selectBestMinimalCandidate(
+      source = "The invoice total is 45 dollars for 3 seats",
+      candidates = listOf("The invoice total is 55 dollars for 3 seats."),
+      strictness = com.example.data.model.PostProcessingStrictness.STRICT
+    )
+    assertTrue(numRejected.wasGuardrailFallback)
+    assertEquals("The invoice total is 45 dollars for 3 seats", numRejected.finalText)
+
+    // Preserves & restores exact casing of Personal Dictionary terms
+    val dictEval = com.example.speech.MinimalDiffPostProcessor.selectBestMinimalCandidate(
+      source = "openkey runs locally with ai core on pixel",
+      candidates = listOf("openkey runs locally with ai core on Pixel."),
+      strictness = com.example.data.model.PostProcessingStrictness.STRICT,
+      protectedTerms = listOf("OpenKey", "AI Core")
+    )
+    assertTrue(dictEval.acceptedAiEdit)
+    assertEquals("OpenKey runs locally with AI Core on Pixel.", dictEval.finalText)
+
+    // Skips Hindi/Devanagari safely while supporting English & Spanish
+    assertEquals(
+      null,
+      com.example.speech.MinimalDiffPostProcessor.resolveSupportedProofreaderLangCode(
+        text = "नमस्ते आप कैसे हैं",
+        speechLanguageCode = "auto"
+      )
+    )
+    assertEquals(
+      null,
+      com.example.speech.MinimalDiffPostProcessor.resolveSupportedProofreaderLangCode(
+        text = "hello",
+        speechLanguageCode = "hi"
+      )
+    )
+    assertEquals(
+      "en",
+      com.example.speech.MinimalDiffPostProcessor.resolveSupportedProofreaderLangCode(
+        text = "hello world",
+        speechLanguageCode = "auto"
+      )
+    )
+    assertEquals(
+      "es",
+      com.example.speech.MinimalDiffPostProcessor.resolveSupportedProofreaderLangCode(
+        text = "hola mundo",
+        speechLanguageCode = "es-ES"
+      )
+    )
+  }
 }

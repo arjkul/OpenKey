@@ -47,7 +47,6 @@ import androidx.compose.material.icons.filled.Keyboard
 import androidx.compose.material.icons.filled.Language
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.LockOpen
-import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.SpaceBar
 import androidx.compose.material.icons.filled.Stop
@@ -74,6 +73,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -111,6 +111,7 @@ fun HandyKeyKeyboardRoot(
     onBackspace: () -> Unit,
     onEnter: () -> Unit,
     onUndoDictation: () -> Unit,
+    onRevertToRaw: () -> Unit = {},
     onApplyPolish: (TextPolishTransform) -> Unit,
     onPasteHistoryEntry: (TranscriptionEntryEntity) -> Unit,
     onNextIme: () -> Unit,
@@ -183,6 +184,10 @@ fun HandyKeyKeyboardRoot(
                 onUndo = {
                     onHapticTick()
                     onUndoDictation()
+                },
+                onRevertToRaw = {
+                    onHapticTick()
+                    onRevertToRaw()
                 },
                 onQuickPolish = { transform ->
                     onHapticTick()
@@ -350,18 +355,21 @@ private fun KeyboardUtilityStrip(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(5.dp)
             ) {
-                Icon(
-                    imageVector = if (isVoice) Icons.Filled.Keyboard else Icons.Filled.Mic,
-                    contentDescription = stringResource(
-                        if (isVoice) R.string.cd_switch_qwerty else R.string.cd_switch_voice
-                    ),
-                    tint = if (isVoice) {
-                        MaterialTheme.colorScheme.onSecondaryContainer
-                    } else {
-                        MaterialTheme.colorScheme.onPrimaryContainer
-                    },
-                    modifier = Modifier.size(16.dp)
-                )
+                if (isVoice) {
+                    Icon(
+                        imageVector = Icons.Filled.Keyboard,
+                        contentDescription = stringResource(R.string.cd_switch_qwerty),
+                        tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                        modifier = Modifier.size(16.dp)
+                    )
+                } else {
+                    Icon(
+                        painter = painterResource(R.drawable.ic_openkey_mic),
+                        contentDescription = stringResource(R.string.cd_switch_voice),
+                        tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                        modifier = Modifier.size(16.dp)
+                    )
+                }
                 Text(
                     text = if (isVoice) "ABC" else "Voice",
                     style = MaterialTheme.typography.labelLarge,
@@ -501,6 +509,7 @@ private fun UtilityIconChip(
 private fun KeyboardDynamicFeedbackStrip(
     dictationState: DictationUiState,
     onUndo: () -> Unit,
+    onRevertToRaw: () -> Unit,
     onQuickPolish: (TextPolishTransform) -> Unit,
     onDismiss: () -> Unit
 ) {
@@ -615,6 +624,8 @@ private fun KeyboardDynamicFeedbackStrip(
                 }
 
                 showPostCommitBar -> {
+                    val canRevertToRaw = !dictationState.lastRawText.isNullOrBlank() &&
+                        dictationState.lastRawText != dictationState.lastCommittedText
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -629,6 +640,15 @@ private fun KeyboardDynamicFeedbackStrip(
                             testTag = "kb_undo_chip",
                             onClick = onUndo
                         )
+                        if (canRevertToRaw) {
+                            QuickStripPill(
+                                label = stringResource(R.string.kb_use_raw),
+                                icon = null,
+                                accent = MaterialTheme.colorScheme.secondary,
+                                testTag = "kb_raw_chip",
+                                onClick = onRevertToRaw
+                            )
+                        }
                         QuickStripPill(
                             label = stringResource(R.string.kb_proofread),
                             icon = Icons.Filled.AutoFixHigh,
@@ -1021,7 +1041,7 @@ private fun VoiceDeckPanel(
 
                             else -> {
                                 Icon(
-                                    imageVector = Icons.Filled.Mic,
+                                    painter = painterResource(R.drawable.ic_openkey_mic),
                                     contentDescription = stringResource(R.string.cd_mic_button),
                                     tint = MaterialTheme.colorScheme.onPrimaryContainer,
                                     modifier = Modifier.size(38.dp)

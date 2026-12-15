@@ -36,7 +36,6 @@ import androidx.compose.material.icons.filled.DeleteSweep
 import androidx.compose.material.icons.filled.GraphicEq
 import androidx.compose.material.icons.filled.Keyboard
 import androidx.compose.material.icons.filled.Language
-import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.RadioButtonUnchecked
 import androidx.compose.material.icons.filled.RecordVoiceOver
@@ -124,6 +123,7 @@ fun StudioScreen(
     onBackspace: () -> Unit,
     onEnter: () -> Unit,
     onUndoDictation: () -> Unit,
+    onRevertToRaw: () -> Unit = {},
     onApplyPolish: (TextPolishTransform) -> Unit,
     onPasteHistory: (TranscriptionEntryEntity) -> Unit,
     onDismissBanner: () -> Unit,
@@ -504,6 +504,7 @@ fun StudioScreen(
                                     onBackspace = onBackspace,
                                     onEnter = onEnter,
                                     onUndoDictation = onUndoDictation,
+                                    onRevertToRaw = onRevertToRaw,
                                     onApplyPolish = onApplyPolish,
                                     onNextIme = onOpenImePicker,
                                     onShowImePicker = onOpenImePicker,
@@ -548,6 +549,7 @@ fun StudioScreen(
                                 onBackspace = onBackspace,
                                 onEnter = onEnter,
                                 onUndoDictation = onUndoDictation,
+                                onRevertToRaw = onRevertToRaw,
                                 onApplyPolish = onApplyPolish,
                                 onPasteHistoryEntry = onPasteHistory,
                                 onNextIme = onOpenImePicker,
@@ -629,18 +631,37 @@ private fun StudioHeroCard(
                     }
                 }
 
-                Column {
-                    Text(
-                        text = "OpenKey Studio",
-                        style = MaterialTheme.typography.headlineMedium,
-                        color = MaterialTheme.colorScheme.onPrimaryContainer
-                    )
-                    Spacer(Modifier.height(2.dp))
-                    Text(
-                        text = stringResource(R.string.studio_subtitle),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.82f)
-                    )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Surface(
+                        modifier = Modifier.size(44.dp),
+                        shape = RoundedCornerShape(13.dp),
+                        color = MaterialTheme.colorScheme.primary
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                painter = painterResource(R.drawable.ic_openkey_mic),
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onPrimary,
+                                modifier = Modifier.size(26.dp)
+                            )
+                        }
+                    }
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "OpenKey Studio",
+                            style = MaterialTheme.typography.headlineMedium,
+                            color = MaterialTheme.colorScheme.onPrimaryContainer
+                        )
+                        Spacer(Modifier.height(2.dp))
+                        Text(
+                            text = stringResource(R.string.studio_subtitle),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.82f)
+                        )
+                    }
                 }
 
                 Surface(

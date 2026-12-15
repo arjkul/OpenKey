@@ -53,7 +53,6 @@ import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.Language
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.LockOpen
-import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.MoreHoriz
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Stop
@@ -90,6 +89,7 @@ import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -141,6 +141,7 @@ fun FloatingMicOverlayStage(
     onBackspace: () -> Unit,
     onEnter: () -> Unit,
     onUndoDictation: () -> Unit,
+    onRevertToRaw: () -> Unit = {},
     onApplyPolish: (TextPolishTransform) -> Unit,
     onNextIme: () -> Unit,
     onShowImePicker: () -> Unit,
@@ -272,6 +273,10 @@ fun FloatingMicOverlayStage(
                     onUndo = {
                         onHapticTick()
                         onUndoDictation()
+                    },
+                    onRevertToRaw = {
+                        onHapticTick()
+                        onRevertToRaw()
                     },
                     onQuickPolish = { transform ->
                         onHapticTick()
@@ -677,7 +682,7 @@ private fun FloatingMicPill(
                                 horizontalArrangement = Arrangement.spacedBy(7.dp)
                             ) {
                                 Icon(
-                                    imageVector = Icons.Filled.Mic,
+                                    painter = painterResource(R.drawable.ic_openkey_mic),
                                     contentDescription = stringResource(R.string.cd_mic_button),
                                     tint = MaterialTheme.colorScheme.onPrimaryContainer,
                                     modifier = Modifier.size(21.dp)
@@ -809,6 +814,7 @@ private fun FloatingFeedbackBubble(
     dictationState: DictationUiState,
     enterActionLabel: String?,
     onUndo: () -> Unit,
+    onRevertToRaw: () -> Unit,
     onQuickPolish: (TextPolishTransform) -> Unit,
     onEnter: () -> Unit,
     onDismiss: () -> Unit,
@@ -918,6 +924,8 @@ private fun FloatingFeedbackBubble(
                 }
 
                 showPostCommit -> {
+                    val canRevertToRaw = !dictationState.lastRawText.isNullOrBlank() &&
+                        dictationState.lastRawText != dictationState.lastCommittedText
                     Row(
                         modifier = Modifier.horizontalScroll(rememberScrollState()),
                         verticalAlignment = Alignment.CenterVertically,
@@ -930,6 +938,15 @@ private fun FloatingFeedbackBubble(
                             testTag = "floating_undo_chip",
                             onClick = onUndo
                         )
+                        if (canRevertToRaw) {
+                            FloatingActionChip(
+                                label = stringResource(R.string.kb_use_raw),
+                                icon = null,
+                                accent = MaterialTheme.colorScheme.secondary,
+                                testTag = "floating_raw_chip",
+                                onClick = onRevertToRaw
+                            )
+                        }
                         FloatingActionChip(
                             label = stringResource(R.string.kb_proofread),
                             icon = Icons.Filled.AutoFixHigh,

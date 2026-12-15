@@ -11,6 +11,7 @@ import androidx.datastore.preferences.preferencesDataStore
 import com.example.data.model.AppThemeMode
 import com.example.data.model.DefaultKeyboardView
 import com.example.data.model.DictationTriggerMode
+import com.example.data.model.PostProcessingStrictness
 import com.example.data.model.SpeechLanguageCatalog
 import com.example.data.model.SpeechModelCatalog
 import kotlinx.coroutines.flow.Flow
@@ -32,6 +33,7 @@ data class KeyboardPreferences(
     val dynamicColorEnabled: Boolean = true,
     val removeFillerWords: Boolean = true,
     val autoProofreadWithAiCore: Boolean = false,
+    val postProcessingStrictness: PostProcessingStrictness = PostProcessingStrictness.STRICT,
     val livePartialComposing: Boolean = true,
     val hapticFeedbackEnabled: Boolean = true,
     val autoSpaceAfterCommit: Boolean = true
@@ -51,6 +53,7 @@ class KeyboardPreferencesRepository(private val context: Context) {
         val DYNAMIC_COLOR = booleanPreferencesKey("dynamic_color_enabled")
         val REMOVE_FILLER_WORDS = booleanPreferencesKey("remove_filler_words")
         val AUTO_PROOFREAD = booleanPreferencesKey("auto_proofread_aicore")
+        val POST_PROCESSING_STRICTNESS = stringPreferencesKey("post_processing_strictness")
         val LIVE_PARTIAL_COMPOSING = booleanPreferencesKey("live_partial_composing")
         val HAPTIC_FEEDBACK = booleanPreferencesKey("haptic_feedback")
         val AUTO_SPACE = booleanPreferencesKey("auto_space_after_commit")
@@ -75,6 +78,9 @@ class KeyboardPreferencesRepository(private val context: Context) {
             dynamicColorEnabled = prefs[Keys.DYNAMIC_COLOR] ?: true,
             removeFillerWords = prefs[Keys.REMOVE_FILLER_WORDS] ?: true,
             autoProofreadWithAiCore = prefs[Keys.AUTO_PROOFREAD] ?: false,
+            postProcessingStrictness = prefs[Keys.POST_PROCESSING_STRICTNESS]?.let { raw ->
+                runCatching { PostProcessingStrictness.valueOf(raw) }.getOrNull()
+            } ?: PostProcessingStrictness.STRICT,
             livePartialComposing = prefs[Keys.LIVE_PARTIAL_COMPOSING] ?: true,
             hapticFeedbackEnabled = prefs[Keys.HAPTIC_FEEDBACK] ?: true,
             autoSpaceAfterCommit = prefs[Keys.AUTO_SPACE] ?: true
@@ -122,6 +128,10 @@ class KeyboardPreferencesRepository(private val context: Context) {
 
     suspend fun setAutoProofreadWithAiCore(enabled: Boolean) {
         context.handyKeyDataStore.edit { it[Keys.AUTO_PROOFREAD] = enabled }
+    }
+
+    suspend fun setPostProcessingStrictness(strictness: PostProcessingStrictness) {
+        context.handyKeyDataStore.edit { it[Keys.POST_PROCESSING_STRICTNESS] = strictness.name }
     }
 
     suspend fun setLivePartialComposing(enabled: Boolean) {
